@@ -31,10 +31,6 @@ function initLoginPage() {
         iconHide?.classList.toggle('hidden', !visible);
     }
 
-    toggleButton?.addEventListener('click', () => {
-        setPasswordVisible(passwordInput.type === 'password');
-    });
-
     function setLoading(loading) {
         if (!submitButton || !submitLabel) return;
 
@@ -43,6 +39,15 @@ function initLoginPage() {
         spinner?.classList.toggle('hidden', !loading);
         submitLabel.textContent = loading ? LABEL_LOADING : LABEL_DEFAULT;
     }
+
+    function focusFirstInvalid() {
+        const firstInvalid = form.querySelector('[aria-invalid="true"]');
+        (firstInvalid ?? emailInput)?.focus();
+    }
+
+    toggleButton?.addEventListener('click', () => {
+        setPasswordVisible(passwordInput.type === 'password');
+    });
 
     form.addEventListener('submit', (event) => {
         if (isSubmitting) {
@@ -63,8 +68,7 @@ function initLoginPage() {
         }
     });
 
-    const firstInvalid = form.querySelector('[aria-invalid="true"]');
-    (firstInvalid ?? emailInput)?.focus();
+    focusFirstInvalid();
 }
 
 if (document.readyState === 'loading') {
