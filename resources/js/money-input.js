@@ -1,7 +1,7 @@
 (function (global) {
     'use strict';
 
-    var SELECTOR = '[data-money]';
+    const SELECTOR = '[data-money]';
 
     function digits(value) {
         return String(value == null ? '' : value).replace(/\D/g, '');
@@ -24,40 +24,48 @@
         return digits(el.getAttribute('data-max'));
     }
 
+    function normalizeMax(max) {
+        return max.replace(/^0+(?=\d)/, '');
+    }
+
     function clamp(value, max) {
         if (!max) return digits(value);
 
-        var normalized = digits(value).replace(/^0+(?=\d)/, '');
+        const normalized = normalizeMax(digits(value));
         if (normalized.length > max.length) return max;
         if (normalized.length === max.length && normalized > max) return max;
         return normalized;
     }
 
+    function adjustCaretPosition(el, before, after, digitsBeforeCaret) {
+        let pos = 0;
+        let seen = 0;
+        while (pos < after.length && seen < digitsBeforeCaret) {
+            if (/\d/.test(after.charAt(pos))) seen++;
+            pos++;
+        }
+        try {
+            el.setSelectionRange(pos, pos);
+        } catch (e) {
+        }
+    }
+
     function apply(el) {
         if (!el) return;
 
-        var before = el.value;
-        var max = maxOf(el);
-        var after = format(max ? clamp(before, max) : before);
+        const before = el.value;
+        const max = maxOf(el);
+        const after = format(max ? clamp(before, max) : before);
         if (before === after) return;
 
-        var caret = el.selectionStart;
-        var isFocused = document.activeElement === el;
-        var digitsBeforeCaret = caret == null ? null : digits(before.slice(0, caret)).length;
+        const caret = el.selectionStart;
+        const isFocused = document.activeElement === el;
+        const digitsBeforeCaret = caret == null ? null : digits(before.slice(0, caret)).length;
 
         el.value = after;
 
         if (isFocused && digitsBeforeCaret !== null && el.setSelectionRange) {
-            var pos = 0;
-            var seen = 0;
-            while (pos < after.length && seen < digitsBeforeCaret) {
-                if (/\d/.test(after.charAt(pos))) seen++;
-                pos++;
-            }
-            try {
-                el.setSelectionRange(pos, pos);
-            } catch (e) {
-            }
+            adjustCaretPosition(el, before, after, digitsBeforeCaret);
         }
     }
 
@@ -79,18 +87,18 @@
     });
 
     document.addEventListener('paste', function (e) {
-        var el = e.target;
+        const el = e.target;
         if (!el || !el.matches || !el.matches(SELECTOR) || !maxOf(el)) return;
 
-        var clipboard = e.clipboardData || global.clipboardData;
+        const clipboard = e.clipboardData || global.clipboardData;
         if (!clipboard) return;
 
-        var pasted = clipboard.getData('text');
+        const pasted = clipboard.getData('text');
         if (!pasted) return;
 
         e.preventDefault();
-        var start = el.selectionStart == null ? el.value.length : el.selectionStart;
-        var end = el.selectionEnd == null ? start : el.selectionEnd;
+        const start = el.selectionStart == null ? el.value.length : el.selectionStart;
+        const end = el.selectionEnd == null ? start : el.selectionEnd;
         el.value = el.value.slice(0, start) + pasted + el.value.slice(end);
         apply(el);
         el.dispatchEvent(new Event('input', { bubbles: true }));
