@@ -117,6 +117,42 @@ function createFormErrors(form, fields) {
     return { hapus, hapusSemua, tampil, adalahField: (nama) => fields.includes(nama) };
 }
 
+function createTempOption(data, config) {
+    const opt = document.createElement('option');
+    opt.value = data[config.relasi].id;
+    opt.dataset[config.datasetKode] = data[config.relasi].kode;
+    opt.dataset.tanggal = data[config.relasi].tanggal;
+    opt.dataset.total = data[config.relasi].total;
+    opt.dataset[config.pihak] = data[config.relasi][config.pihak];
+    opt.dataset.temp = 'true';
+    opt.textContent = `${data[config.relasi].kode} — ${data[config.relasi][config.pihak]}`;
+    return opt;
+}
+
+function handleFetchResponse(res, errors) {
+    if (res.status === 422) {
+        return res.json().then(({ errors: galat }) => {
+            Object.entries(galat).forEach(([nama, pesan]) => errors.tampil(nama, pesan[0]));
+        });
+    }
+
+    if (!res.ok) throw new Error('Gagal menyimpan');
+
+    window.location.reload();
+}
+
+function validateRequiredFields(form, config, errors) {
+    let pertama = null;
+
+    FIELD_WAJIB(config).forEach(([nama, pesan]) => {
+        if (form.elements[nama].value) return;
+        errors.tampil(nama, pesan);
+        pertama ??= form.querySelector(`[name="${nama}"]`);
+    });
+
+    return pertama;
+}
+
 function initPembayaran() {
     const modalForm = byId('modal-pembayaran');
     const modalDetail = byId('modal-detail-pembayaran');
@@ -146,16 +182,9 @@ function initPembayaran() {
         const relasi = data[config.relasi];
         if (cariOpsi(data[config.field]) || !relasi) return;
 
-        const opt = document.createElement('option');
-        opt.value = relasi.id;
-        opt.dataset[config.datasetKode] = relasi.kode;
-        opt.dataset.tanggal = relasi.tanggal;
-        opt.dataset.total = relasi.total;
-        opt.dataset[config.pihak] = relasi[config.pihak];
-        opt.dataset.temp = 'true';
-        opt.textContent = `${relasi.kode} — ${relasi[config.pihak]}`;
-        select.appendChild(opt);
+        select.appendChild(createTempOption(data, config));
     };
+
     const tampilkanTiket = () => {
         const opsi = select.value ? cariOpsi(select.value) : null;
 
@@ -226,17 +255,7 @@ function initPembayaran() {
         modal.buka(modalDetail);
     };
 
-    const validasi = () => {
-        let pertama = null;
-
-        FIELD_WAJIB(config).forEach(([nama, pesan]) => {
-            if (form.elements[nama].value) return;
-            errors.tampil(nama, pesan);
-            pertama ??= form.querySelector(`[name="${nama}"]`);
-        });
-
-        return pertama;
-    };
+    const validasi = () => validateRequiredFields(form, config, errors);
 
     const kirim = async () => {
         const res = await fetch(form.action, {
@@ -245,15 +264,7 @@ function initPembayaran() {
             body: new FormData(form),
         });
 
-        if (res.status === 422) {
-            const { errors: galat } = await res.json();
-            Object.entries(galat).forEach(([nama, pesan]) => errors.tampil(nama, pesan[0]));
-            return;
-        }
-
-        if (!res.ok) throw new Error('Gagal menyimpan');
-
-        window.location.reload();
+        await handleFetchResponse(res, errors);
     };
 
     const handleSubmit = async (e) => {
