@@ -1,17 +1,17 @@
 (function () {
     'use strict';
 
-    var GAP = 4;
-    var MARGIN = 8;
+    const GAP = 4;
+    const MARGIN = 8;
 
-    var activeToggle = null;
+    let activeToggle = null;
 
     function menuOf(toggle) {
         return document.getElementById(toggle.dataset.menuToggle);
     }
 
     function menuItems(toggle) {
-        return Array.prototype.slice.call(
+        return Array.from(
             menuOf(toggle).querySelectorAll('[role="menuitem"]')
         );
     }
@@ -25,14 +25,14 @@
     }
 
     function positionMenu(toggle, menu) {
-        var rect = toggle.getBoundingClientRect();
-        var top = rect.bottom + GAP;
+        const rect = toggle.getBoundingClientRect();
+        let top = rect.bottom + GAP;
 
         if (top + menu.offsetHeight > window.innerHeight - MARGIN) {
             top = rect.top - menu.offsetHeight - GAP;
         }
 
-        var left = Math.min(
+        const left = Math.min(
             rect.right - menu.offsetWidth,
             window.innerWidth - menu.offsetWidth - MARGIN
         );
@@ -44,7 +44,7 @@
     function openMenu(toggle, focusFirst) {
         closeMenu();
 
-        var menu = menuOf(toggle);
+        const menu = menuOf(toggle);
         menu.hidden = false;
         positionMenu(toggle, menu);
 
@@ -52,16 +52,16 @@
         activeToggle = toggle;
 
         if (focusFirst) {
-            var first = menu.querySelector('[role="menuitem"]');
+            const first = menu.querySelector('[role="menuitem"]');
             if (first) first.focus({ preventScroll: true });
         }
     }
 
     function moveFocus(key) {
-        var items = menuItems(activeToggle);
-        var index = items.indexOf(document.activeElement);
-        var isDown = key === 'ArrowDown';
-        var next;
+        const items = menuItems(activeToggle);
+        const index = items.indexOf(document.activeElement);
+        const isDown = key === 'ArrowDown';
+        let next;
 
         if (index === -1) {
             next = isDown ? 0 : items.length - 1;
@@ -72,8 +72,8 @@
         items[(next + items.length) % items.length].focus();
     }
 
-    document.addEventListener('click', function (e) {
-        var toggle = e.target.closest('[data-menu-toggle]');
+    function handleDocumentClick(e) {
+        const toggle = e.target.closest('[data-menu-toggle]');
 
         if (toggle) {
             toggle === activeToggle ? closeMenu() : openMenu(toggle, e.detail === 0);
@@ -83,13 +83,13 @@
         if (activeToggle && !e.target.closest('[role="menu"]')) {
             closeMenu();
         }
-    });
+    }
 
-    document.addEventListener('keydown', function (e) {
+    function handleDocumentKeydown(e) {
         if (!activeToggle) return;
 
         if (e.key === 'Escape') {
-            var toggle = activeToggle;
+            const toggle = activeToggle;
             closeMenu();
             toggle.focus();
             return;
@@ -99,8 +99,10 @@
             e.preventDefault();
             moveFocus(e.key);
         }
-    });
+    }
 
+    document.addEventListener('click', handleDocumentClick);
+    document.addEventListener('keydown', handleDocumentKeydown);
     window.addEventListener('resize', closeMenu);
     window.addEventListener('scroll', closeMenu, true);
     document.addEventListener('dropdown:close', closeMenu);
