@@ -92,7 +92,6 @@
             </table>
         </div>
 
-        {{-- Pagination --}}
         {{ $entries->links('vendor.pagination.custom') }}
     </div>
 </div>

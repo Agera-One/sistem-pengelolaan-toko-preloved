@@ -5,42 +5,37 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PelangganRequest;
 use App\Models\Pelanggan;
 use App\Services\PelangganService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class PelangganController extends Controller
 {
     public function __construct(protected PelangganService $pelangganService) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         return view('pages.pelanggan', $this->pelangganService->index($request->query()));
     }
 
-    public function store(PelangganRequest $request)
+    public function store(PelangganRequest $request): RedirectResponse
     {
         $this->pelangganService->store($request->validated());
 
-        return redirect()->route('pelanggan.index')->with('success', 'Data pelanggan berhasil di tambahkan');
+        return redirect()->route('pelanggan.index')->with('success', __('messages.flash.pelanggan.ditambahkan'));
     }
 
-    public function update(PelangganRequest $request, Pelanggan $pelanggan)
+    public function update(PelangganRequest $request, Pelanggan $pelanggan): RedirectResponse
     {
-        $pelanggan->update($request->validated());
+        $this->pelangganService->update($pelanggan, $request->validated());
 
-        return redirect()->route('pelanggan.index')->with('success', 'Data pelanggan berhasil di perbarui');
+        return redirect()->route('pelanggan.index')->with('success', __('messages.flash.pelanggan.diperbarui'));
     }
 
-    public function destroy(Pelanggan $pelanggan)
+    public function destroy(Pelanggan $pelanggan): RedirectResponse
     {
-        if ($pelanggan->penjualan()->exists()) {
-            throw ValidationException::withMessages([
-                'pelanggan' => 'Pelanggan tidak dapat dihapus karena memiliki riwayat penjualan.',
-            ]);
-        }
+        $this->pelangganService->destroy($pelanggan);
 
-        $pelanggan->delete();
-
-        return redirect()->route('pelanggan.index')->with('success', 'Data pelanggan berhasil di hapus');
+        return redirect()->route('pelanggan.index')->with('success', __('messages.flash.pelanggan.dihapus'));
     }
 }

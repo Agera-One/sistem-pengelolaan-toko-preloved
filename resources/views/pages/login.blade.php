@@ -23,7 +23,6 @@
         </svg>
 
         <div class="relative">
-            {{-- <img src="{{ asset('images/logo.png') }}" alt="Nama Toko Anda" class="h-12 w-auto"> --}}
             <p class="flex items-center gap-3 font-serif text-2xl font-bold text-stone-50">
                 <svg class="h-6 w-6 shrink-0 text-brand-light" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linejoin="round" aria-hidden="true">

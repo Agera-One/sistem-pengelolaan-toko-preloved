@@ -2,9 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\PakaianStatus;
-use App\Enums\PembelianStatus;
-use App\Enums\PenjualanStatus;
 use App\Models\Pakaian;
 use App\Models\PembayaranPembelian;
 use App\Models\PembayaranPenjualan;
@@ -19,83 +16,81 @@ class DashboardService
         protected LaporanLabaRugiService $labaRugiService,
     ) {}
 
-    /**
-     * Satu-satunya tempat agregasi metrik Dashboard (D1–D5, MVP).
-     * Semua nilai rupiah di-cast (int); tanpa join tabel detail
-     * agar tidak terjadi double-counting.
-     */
     public function build(): array
     {
-        $mulai = now()->startOfMonth()->toDateString();
-        $selesai = now()->endOfMonth()->toDateString();
-        $rentang = ['tanggal_mulai' => $mulai, 'tanggal_selesai' => $selesai];
+        $mulai = now()->startOfMonth();
+        $selesai = now()->endOfMonth();
+        $mulaiTanggal = $mulai->toDateString();
+        $selesaiTanggal = $selesai->toDateString();
+
+        $rentang = [
+            'tanggal_mulai' => $mulaiTanggal,
+            'tanggal_selesai' => $selesaiTanggal,
+        ];
 
         $penjualanBulanIni = (int) Penjualan::query()
-            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->whereBetween('tanggal', [$mulaiTanggal, $selesaiTanggal])
             ->sum('total');
 
         $pemasukanBulanIni = (int) PembayaranPenjualan::query()
-            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->whereBetween('tanggal', [$mulaiTanggal, $selesaiTanggal])
             ->sum('nominal');
 
         $pengeluaranBulanIni = (int) PembayaranPembelian::query()
-            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->whereBetween('tanggal', [$mulaiTanggal, $selesaiTanggal])
             ->sum('nominal')
             + (int) Retur::query()
-                ->whereBetween('tanggal', [$mulai, $selesai])
+                ->whereBetween('tanggal', [$mulaiTanggal, $selesaiTanggal])
                 ->sum('total_refund')
             + (int) Penjualan::query()
-                ->whereBetween('tanggal', [$mulai, $selesai])
+                ->whereBetween('tanggal', [$mulaiTanggal, $selesaiTanggal])
                 ->sum('ongkir');
 
-        // Rumus laba dipakai ulang dari Laporan Laba dan Rugi agar
-        // angka Laba Bulan Ini identik dengan /laporan/laba-rugi.
         $laba = (int) $this->labaRugiService->labaRugi($rentang)['summary']['laba'];
-
-        $pakaianTersedia = Pakaian::query()
-            ->where('status', PakaianStatus::TERSEDIA->value)
-            ->count();
-
-        $tagihanPelanggan = $this->tagihanPelanggan();
-        $tagihanSupplier = $this->tagihanSupplier();
+        $pakaianTersedia = Pakaian::tersedia()->count();
+        $tagihanPelanggan = $this->tagihan(Penjualan::class, 'pelanggan', 'penjualan.show', 'pelanggan');
+        $tagihanSupplier = $this->tagihan(Pembelian::class, 'supplier', 'pembelian.show', 'supplier');
 
         return [
             'rentang' => $rentang,
             'kartu' => [
                 [
-                    'label' => 'Penjualan Bulan Ini',
+                    'label' => __('dashboard.kartu.penjualan.label'),
                     'nilai' => format_rupiah($penjualanBulanIni),
-                    'keterangan' => 'Total nilai nota penjualan bulan ini, termasuk ongkir.',
+                    'keterangan' => __('dashboard.kartu.penjualan.keterangan'),
                     'url' => route('laporan.penjualan', $rentang),
                 ],
                 [
-                    'label' => 'Pemasukan Bulan Ini',
+                    'label' => __('dashboard.kartu.pemasukan.label'),
                     'nilai' => format_rupiah($pemasukanBulanIni),
-                    'keterangan' => 'Total pembayaran penjualan yang diterima bulan ini.',
+                    'keterangan' => __('dashboard.kartu.pemasukan.keterangan'),
                     'url' => route('pembayaran-penjualan.index', $rentang),
                 ],
                 [
-                    'label' => 'Pengeluaran Bulan Ini',
+                    'label' => __('dashboard.kartu.pengeluaran.label'),
                     'nilai' => format_rupiah($pengeluaranBulanIni),
-                    'keterangan' => 'Bayar supplier, refund retur, dan ongkir bulan ini.',
+                    'keterangan' => __('dashboard.kartu.pengeluaran.keterangan'),
                     'url' => route('laporan.index'),
                 ],
                 [
-                    'label' => 'Laba Bulan Ini',
+                    'label' => __('dashboard.kartu.laba.label'),
                     'nilai' => format_rupiah($laba),
-                    'keterangan' => 'Belum termasuk biaya operasional.',
+                    'keterangan' => __('dashboard.kartu.laba.keterangan'),
                     'url' => route('laporan.laba-rugi', $rentang),
                 ],
                 [
-                    'label' => 'Pakaian Tersedia',
-                    'nilai' => (string) $pakaianTersedia.' pakaian',
-                    'keterangan' => 'Jumlah pakaian berstatus Tersedia saat ini.',
+                    'label' => __('dashboard.kartu.pakaian_tersedia.label'),
+                    'nilai' => __('dashboard.kartu.pakaian_tersedia.nilai', ['jumlah' => $pakaianTersedia]),
+                    'keterangan' => __('dashboard.kartu.pakaian_tersedia.keterangan'),
                     'url' => route('laporan.stok-pakaian'),
                 ],
                 [
-                    'label' => 'Tagihan Belum Dibayar',
+                    'label' => __('dashboard.kartu.tagihan.label'),
                     'nilai' => format_rupiah($tagihanPelanggan['total'] + $tagihanSupplier['total']),
-                    'keterangan' => sprintf('Piutang pelanggan %s, utang supplier %s.', format_rupiah($tagihanPelanggan['total']), format_rupiah($tagihanSupplier['total'])),
+                    'keterangan' => __('dashboard.kartu.tagihan.keterangan', [
+                        'piutang' => format_rupiah($tagihanPelanggan['total']),
+                        'utang' => format_rupiah($tagihanSupplier['total']),
+                    ]),
                     'url' => route('laporan.semua-pihak'),
                 ],
             ],
@@ -106,74 +101,31 @@ class DashboardService
         ];
     }
 
-    /**
-     * Nota penjualan belum bayar lintas periode, tanggal terlama dulu,
-     * maksimal 5 baris. Hanya kolom operasional (L10): kode, nama,
-     * tanggal, nominal — tanpa nomor telepon/alamat.
-     */
-    private function tagihanPelanggan(): array
-    {
-        $nota = Penjualan::query()
-            ->with('pelanggan:id,nama')
-            ->where('status', PenjualanStatus::BELUM_BAYAR->value)
+    private function tagihan(
+        string $model,
+        string $relasi,
+        string $routeDetail,
+        string $jenis,
+    ): array {
+        $transaksi = $model::query()
+            ->belumBayar()
+            ->with("{$relasi}:id,nama")
             ->orderBy('tanggal')
             ->orderBy('id')
-            ->limit(5)
-            ->get(['id', 'kode', 'pelanggan_id', 'tanggal', 'total', 'status']);
-
-        $total = (int) Penjualan::query()
-            ->where('status', PenjualanStatus::BELUM_BAYAR->value)
-            ->sum('total');
-
-        $jumlah = Penjualan::query()
-            ->where('status', PenjualanStatus::BELUM_BAYAR->value)
-            ->count();
+            ->get(['id', 'kode', "{$relasi}_id", 'tanggal', 'total', 'status']);
 
         return [
-            'nota' => $nota->map(fn (Penjualan $penjualan) => [
-                'kode' => $penjualan->kode,
-                'nama' => $penjualan->pelanggan?->nama ?? '-',
-                'tanggal' => $penjualan->tanggal,
-                'total' => (int) $penjualan->total,
-                'status' => $penjualan->status->label(),
-                'url' => route('penjualan.show', $penjualan),
+            'nota' => $transaksi->take(5)->map(fn ($nota) => [
+                'kode' => $nota->kode,
+                'nama' => $nota->{$relasi}?->nama ?? '-',
+                'tanggal' => $nota->tanggal,
+                'total' => (int) $nota->total,
+                'status' => $nota->status->label(),
+                'url' => route($routeDetail, $nota),
             ]),
-            'total' => $total,
-            'jumlah' => $jumlah,
-            'url_semua' => route('laporan.semua-pihak', ['jenis' => 'pelanggan']),
-        ];
-    }
-
-    private function tagihanSupplier(): array
-    {
-        $nota = Pembelian::query()
-            ->with('supplier:id,nama')
-            ->where('status', PembelianStatus::BELUM_BAYAR->value)
-            ->orderBy('tanggal')
-            ->orderBy('id')
-            ->limit(5)
-            ->get(['id', 'kode', 'supplier_id', 'tanggal', 'total', 'status']);
-
-        $total = (int) Pembelian::query()
-            ->where('status', PembelianStatus::BELUM_BAYAR->value)
-            ->sum('total');
-
-        $jumlah = Pembelian::query()
-            ->where('status', PembelianStatus::BELUM_BAYAR->value)
-            ->count();
-
-        return [
-            'nota' => $nota->map(fn (Pembelian $pembelian) => [
-                'kode' => $pembelian->kode,
-                'nama' => $pembelian->supplier?->nama ?? '-',
-                'tanggal' => $pembelian->tanggal,
-                'total' => (int) $pembelian->total,
-                'status' => $pembelian->status->label(),
-                'url' => route('pembelian.show', $pembelian),
-            ]),
-            'total' => $total,
-            'jumlah' => $jumlah,
-            'url_semua' => route('laporan.semua-pihak', ['jenis' => 'supplier']),
+            'total' => (int) $transaksi->sum('total'),
+            'jumlah' => $transaksi->count(),
+            'url_semua' => route('laporan.semua-pihak', ['jenis' => $jenis]),
         ];
     }
 }

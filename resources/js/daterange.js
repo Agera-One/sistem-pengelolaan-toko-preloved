@@ -67,7 +67,7 @@
             daysGrid.innerHTML = '';
 
             const firstOfMonth = new Date(viewDate.getFullYear(), viewDate.getMonth(), 1);
-            const startOffset = firstOfMonth.getDay(); // Monday-first
+            const startOffset = firstOfMonth.getDay();
             const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
             const today = new Date();
 

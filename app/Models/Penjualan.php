@@ -3,21 +3,24 @@
 namespace App\Models;
 
 use App\Enums\PenjualanStatus;
+use App\Traits\Filterable;
+use App\Traits\HasDateRange;
+use App\Traits\Searchable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use App\Traits\Filterable;
-use App\Traits\Searchable;
-use App\Traits\HasDateRange;
 
 class Penjualan extends Model
 {
-    use Searchable, Filterable, HasDateRange;
+    use Filterable, HasDateRange, Searchable;
 
     protected array $searchable = ['kode'];
+
     protected array $searchableRelations = ['pelanggan' => 'nama'];
+
     protected array $filterable = ['status'];
 
     protected $table = 'penjualan';
@@ -27,9 +30,19 @@ class Penjualan extends Model
     protected function casts(): array
     {
         return [
-            'tanggal'   => 'date',
-            'status'    => PenjualanStatus::class,
+            'tanggal' => 'date',
+            'status' => PenjualanStatus::class,
         ];
+    }
+
+    public function scopeBelumBayar(Builder $query): Builder
+    {
+        return $query->where('status', PenjualanStatus::BELUM_BAYAR->value);
+    }
+
+    public function scopeSudahBayar(Builder $query): Builder
+    {
+        return $query->where('status', PenjualanStatus::SUDAH_BAYAR->value);
     }
 
     public function user(): BelongsTo
@@ -51,7 +64,6 @@ class Penjualan extends Model
     {
         return $this->hasMany(DetailPenjualan::class, 'penjualan_id');
     }
-
 
     public function pakaian(): BelongsToMany
     {

@@ -9,6 +9,7 @@ use App\Models\DetailRetur;
 use App\Models\Penjualan;
 use App\Models\Retur;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -38,7 +39,7 @@ class ReturService
     public function create(): array
     {
         $penjualan = Penjualan::query()
-            ->where('status', PenjualanStatus::SUDAH_BAYAR)
+            ->sudahBayar()
             ->whereHas('pembayaran')
             ->with(['pelanggan', 'pembayaran', 'detailPenjualan.pakaian', 'detailPenjualan.detailRetur'])
             ->latest('id')
@@ -62,15 +63,14 @@ class ReturService
             $this->validateKronologi($penjualan, $data['tanggal']);
 
             $items = $this->lockAndValidateDetails($penjualan, $data['detail_items']);
-            $metodeRefund = $this->resolveMetodeRefund($data['metode_refund'] ?? null);
 
             $retur = Retur::create([
                 'penjualan_id' => $penjualan->id,
                 'user_id' => $userId,
                 'kode' => $this->codeGenerator->retur(),
                 'tanggal' => $data['tanggal'],
-                'total_refund' => $items->sum('harga_jual'),
-                'metode_refund' => $metodeRefund,
+                'total_refund' => (int) $items->sum('harga_jual'),
+                'metode_refund' => MetodePembayaran::from($data['metode_refund']),
             ]);
 
             $this->createDetails($retur, $items, $data['detail_items']);
@@ -105,17 +105,12 @@ class ReturService
             $this->assertEligiblePenjualan($retur->penjualan, $retur->id);
             $this->validateKronologi($retur->penjualan, $data['tanggal']);
 
-            if ((int) $data['penjualan_id'] !== (int) $retur->penjualan_id) {
-                $this->fail('penjualan_id', 'Penjualan retur tidak dapat dipindahkan.');
-            }
-
             $items = $this->lockAndValidateDetails($retur->penjualan, $data['detail_items'], $retur->id);
-            $metodeRefund = $this->resolveMetodeRefund($data['metode_refund'] ?? null);
 
             $retur->update([
                 'tanggal' => $data['tanggal'],
-                'total_refund' => $items->sum('harga_jual'),
-                'metode_refund' => $metodeRefund,
+                'total_refund' => (int) $items->sum('harga_jual'),
+                'metode_refund' => MetodePembayaran::from($data['metode_refund']),
             ]);
 
             $retur->detailRetur()->get()->each->delete();
@@ -138,26 +133,26 @@ class ReturService
     private function assertEligiblePenjualan(Penjualan $penjualan, ?int $ignoreReturId = null): void
     {
         if ($penjualan->status !== PenjualanStatus::SUDAH_BAYAR) {
-            $this->fail('penjualan_id', 'Retur hanya dapat dibuat untuk penjualan yang sudah dibayar.');
+            $this->fail('penjualan_id', __('messages.layanan.retur.belum_bayar'));
         }
 
         $hasOtherRetur = $penjualan->retur()
-            ->when($ignoreReturId, fn ($q) => $q->where('id', '!=', $ignoreReturId))
+            ->when($ignoreReturId, fn ($query) => $query->where('id', '!=', $ignoreReturId))
             ->exists();
 
         if ($hasOtherRetur) {
-            $this->fail('penjualan_id', 'Penjualan ini sudah memiliki retur.');
+            $this->fail('penjualan_id', __('messages.layanan.retur.sudah_ada'));
         }
     }
 
     private function assertMutable(Retur $retur): void
     {
         if ($retur->hasResoldItems()) {
-            $this->fail('retur', 'Retur tidak dapat diubah atau dihapus karena pakaian sudah dijual kembali.');
+            $this->fail('retur', __('messages.layanan.retur.sudah_dijual_kembali'));
         }
     }
 
-    private function lockAndValidateDetails(Penjualan $penjualan, array $input, ?int $returId = null)
+    private function lockAndValidateDetails(Penjualan $penjualan, array $input, ?int $returId = null): Collection
     {
         $ids = collect($input)->pluck('detail_penjualan_id')->map(fn ($id) => (int) $id)->values();
         $details = DetailPenjualan::query()
@@ -169,29 +164,30 @@ class ReturService
             ->keyBy('id');
 
         if ($details->count() !== $ids->unique()->count()) {
-            $this->fail('detail_items', 'Ada pakaian yang bukan bagian dari penjualan tersebut.');
+            $this->fail('detail_items', __('messages.layanan.retur.bukan_bagian_penjualan'));
         }
 
         foreach ($ids as $id) {
             $existing = $details->get($id)?->detailRetur;
             if ($existing && $existing->retur_id !== $returId) {
-                $this->fail('detail_items', 'Ada pakaian yang sudah diretur sebelumnya.');
+                $this->fail('detail_items', __('messages.layanan.retur.sudah_diretur'));
             }
         }
 
         return $details->values();
     }
 
-    private function createDetails(Retur $retur, $details, array $input): void
+    private function createDetails(Retur $retur, Collection $details, array $input): void
     {
-        $reasons = collect($input)->keyBy(fn ($item) => (int) $item['detail_penjualan_id']);
-        foreach ($details as $detail) {
-            $retur->detailRetur()->create([
+        $alasan = collect($input)->keyBy(fn ($item) => (int) $item['detail_penjualan_id']);
+
+        $retur->detailRetur()->createMany(
+            $details->map(fn (DetailPenjualan $detail) => [
                 'detail_penjualan_id' => $detail->id,
-                'harga' => $detail->harga_jual,
-                'alasan' => $reasons->get($detail->id)['alasan'],
-            ]);
-        }
+                'nominal_refund' => $detail->harga_jual,
+                'alasan' => $alasan->get($detail->id)['alasan'],
+            ])->all()
+        );
     }
 
     private function validateKronologi(Penjualan $penjualan, string $tanggalRetur): void
@@ -202,19 +198,19 @@ class ReturService
         $batas = min(now()->startOfDay()->timestamp, $tanggalPenjualan->copy()->addDays(5)->timestamp);
 
         if ($tanggalRetur->lt($tanggalPenjualan)) {
-            $this->fail('tanggal', 'Tanggal retur tidak boleh sebelum tanggal penjualan.');
+            $this->fail('tanggal', __('messages.layanan.retur.sebelum_penjualan'));
         }
 
         if ($tanggalPembayaran && $tanggalRetur->lt($tanggalPembayaran)) {
-            $this->fail('tanggal', 'Tanggal retur tidak boleh sebelum tanggal pembayaran.');
+            $this->fail('tanggal', __('messages.layanan.retur.sebelum_pembayaran'));
         }
 
         if ($tanggalRetur->timestamp > $batas) {
-            $this->fail('tanggal', 'Tanggal retur maksimal lima hari setelah tanggal penjualan dan tidak boleh melebihi hari ini.');
+            $this->fail('tanggal', __('messages.layanan.retur.maksimal_lima_hari'));
         }
     }
 
-    private function mapPenjualanOptions($penjualan, ?int $returId = null): array
+    private function mapPenjualanOptions(Collection $penjualan, ?int $returId = null): array
     {
         return $penjualan->map(fn (Penjualan $item) => [
             'id' => $item->id,
@@ -230,11 +226,6 @@ class ReturService
                     'harga' => (int) $detail->harga_jual,
                 ])->values()->all(),
         ])->values()->all();
-    }
-
-    private function resolveMetodeRefund(?string $metode): ?MetodePembayaran
-    {
-        return blank($metode) ? null : MetodePembayaran::tryFrom($metode);
     }
 
     private function fail(string $key, string $message): never

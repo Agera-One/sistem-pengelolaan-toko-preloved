@@ -8,74 +8,54 @@ use App\Services\PenjualanService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class PenjualanController extends Controller
 {
     public function __construct(protected PenjualanService $penjualanService) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         return view('pages.penjualan.index', $this->penjualanService->index($request->query()));
     }
 
-    public function show(Penjualan $penjualan)
+    public function show(Penjualan $penjualan): View
     {
         return view('pages.penjualan.detail', $this->penjualanService->show($penjualan));
     }
 
-    public function create()
+    public function create(): View
     {
         return view('pages.penjualan.create', $this->penjualanService->create());
     }
 
-    public function store(PenjualanRequest $request)
+    public function store(PenjualanRequest $request): RedirectResponse
     {
-        try {
-            $this->penjualanService->store($request->validated(), auth()->id());
+        $this->penjualanService->store($request->validated(), auth()->id());
 
-            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di tambahkan');
-        } catch (ValidationException $e) {
-            return redirect()->route('penjualan.create')
-                ->withErrors($e->errors())
-                ->withInput();
-        }
+        return redirect()->route('penjualan.index')->with('success', __('messages.flash.penjualan.ditambahkan'));
     }
 
-    public function edit(Penjualan $penjualan)
+    public function edit(Penjualan $penjualan): View
     {
-        try {
-            return view('pages.penjualan.edit', $this->penjualanService->edit($penjualan));
-        } catch (ValidationException $e) {
-            return $this->redirectWithErrors($e);
-        }
+        return view('pages.penjualan.edit', $this->penjualanService->edit($penjualan));
     }
 
-    public function update(PenjualanRequest $request, Penjualan $penjualan)
+    public function update(PenjualanRequest $request, Penjualan $penjualan): RedirectResponse
     {
-        try {
-            $this->penjualanService->update($penjualan, $request->validated());
+        $this->penjualanService->update($penjualan, $request->validated());
 
-            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di perbarui');
-        } catch (ValidationException $e) {
-            return $this->redirectWithErrors($e);
-        }
+        return redirect()->route('penjualan.index')->with('success', __('messages.flash.penjualan.diperbarui'));
     }
 
-    public function destroy(Penjualan $penjualan)
+    public function destroy(Penjualan $penjualan): RedirectResponse
     {
         try {
             $this->penjualanService->destroy($penjualan);
 
-            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di hapus');
+            return redirect()->route('penjualan.index')->with('success', __('messages.flash.penjualan.dihapus'));
         } catch (ValidationException $e) {
-            return $this->redirectWithErrors($e);
+            return redirect()->route('penjualan.index')->withErrors($e->errors());
         }
-    }
-
-    private function redirectWithErrors(ValidationException $e): RedirectResponse
-    {
-        return redirect()->route('penjualan.index')
-            ->withErrors($e->errors())
-            ->with('error', collect($e->errors())->flatten()->first());
     }
 }

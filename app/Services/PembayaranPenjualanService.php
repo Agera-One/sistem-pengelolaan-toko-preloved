@@ -2,48 +2,55 @@
 
 namespace App\Services;
 
-use App\Enums\MetodePembayaran;
 use App\Enums\PenjualanStatus;
 use App\Models\PembayaranPenjualan;
 use App\Models\Penjualan;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Validation\ValidationException;
 
-class PembayaranPenjualanService
+class PembayaranPenjualanService extends PembayaranService
 {
-    public function __construct(
-        protected CodeGeneratorService $codeGenerator,
-    ) {}
-
-    public function index(array $query): array
+    protected function modelPembayaran(): string
     {
-        return [
-            'pembayaran' => PembayaranPenjualan::denganRelasi()
-                ->search($query['q'] ?? null)
-                ->filter($query)
-                ->dateBetween($query['tanggal_mulai'] ?? null, $query['tanggal_selesai'] ?? null)
-                ->latest('id')
-                ->paginate(10)
-                ->withQueryString(),
-            'penjualan' => Penjualan::where('status', PenjualanStatus::BELUM_BAYAR)
-                ->with('pelanggan')
-                ->latest('id')
-                ->get(),
-            'kode'   => $this->codeGenerator->pembayaranPenjualan(),
-            'metode' => MetodePembayaran::cases(),
-        ];
+        return PembayaranPenjualan::class;
     }
 
-
-    public function store(array $validated)
+    protected function modelTransaksi(): string
     {
-        $penjualan = Penjualan::findOrFail($validated['penjualan_id']);
-        $validated['kode'] = $this->codeGenerator->pembayaranPenjualan();
-        $validated['nominal'] = $penjualan->total;
-        PembayaranPenjualan::create($validated);
+        return Penjualan::class;
     }
 
-    public function update(array $validated, PembayaranPenjualan $pembayaranPenjualan)
+    protected function relasiPihak(): string
     {
-        $validated['nominal'] = Penjualan::findOrFail($validated['penjualan_id'])->total;
-        $pembayaranPenjualan->update($validated);
+        return 'pelanggan';
+    }
+
+    protected function kunciTransaksi(): string
+    {
+        return 'penjualan';
+    }
+
+    protected function fieldTransaksi(): string
+    {
+        return 'penjualan_id';
+    }
+
+    protected function statusBelumBayar(): PenjualanStatus
+    {
+        return PenjualanStatus::BELUM_BAYAR;
+    }
+
+    protected function generateKode(): string
+    {
+        return $this->codeGenerator->pembayaranPenjualan();
+    }
+
+    protected function pastikanBolehDihapus(Model $pembayaran): void
+    {
+        if ($pembayaran->penjualan->retur()->exists()) {
+            throw ValidationException::withMessages([
+                'pembayaran_penjualan' => __('messages.layanan.pembayaran_penjualan.tidak_bisa_dihapus'),
+            ]);
+        }
     }
 }

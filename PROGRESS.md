@@ -1,7 +1,7 @@
 # PROGRESS.md — TRISTANTI PRELOVED
 
 **Status:** Seluruh pertanyaan alur bisnis sudah dijawab. Siap masuk tahap `build`.
-**Terakhir diperbarui:** 2026-12-25
+**Terakhir diperbarui:** 2026-12-29
 
 ---
 
@@ -24,12 +24,12 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, Blade, Ta
 | **R3.1 — Syarat retur** | Hanya `penjualan.status = sudah bayar` yang boleh diretur. |
 | **R3.2 / C1.4 — Guard pembayaran saat retur ada** | `pembayaran_penjualan` **wajib diblokir hapus** jika masih ada `retur` terkait. User wajib menghapus retur terlebih dahulu. |
 | **R4 (revisi) — Batas waktu & validasi tanggal retur** | `retur.tanggal` wajib: `penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari, inklusif)`. Retur **maksimal 5 hari setelah tanggal penjualan**. Contoh: nota 1 Des → retur paling lambat 6 Des. |
-| **R5 — `metode_refund` nullable** | Ubah kolom `retur.metode_refund` menjadi **nullable** + cast nullable; UI menampilkan `-` saat refund Rp0. |
+| **R5 (revisi) — `metode_refund` wajib** | Kolom `retur.metode_refund` **NOT NULL**; form create/edit wajib memilih metode refund (`tunai`/`ewallet`/`bank`), validasi `required` + enum `MetodePembayaran`. |
 | **R6 — Pemetaan "COD"** | "COD" dipetakan ke `tunai` — tidak perlu nilai enum atau kolom baru. |
-| **R7 — Rumus refund** | `total_refund = Σ detail_retur.harga` untuk semua metode pembayaran (ewallet, bank, tunai). `detail_retur.harga` menyimpan harga jual asli dari `detail_penjualan.harga_jual`. `metode_refund` dipilih manual dan boleh berbeda dari metode pembayaran asli. Ongkir tidak ikut direfund. |
+| **R7 — Rumus refund & snapshot `detail_retur.nominal_refund`** | `total_refund = Σ detail_retur.nominal_refund` untuk semua metode pembayaran (ewallet, bank, tunai; COD dipetakan ke tunai). `detail_retur.nominal_refund` adalah nominal refund per item (kolom aktual; berperan sebagai `nominal_refund`) dan **wajib sama dengan snapshot `detail_penjualan.harga_jual`** (harga jual yang berlaku saat penjualan). Nilainya disalin otomatis oleh server saat retur dicatat, tidak pernah diterima dari input, **tidak boleh diubah manual** saat create/update, dan hanya berfungsi sebagai snapshot historis. Saat edit retur, nominal tetap dihitung dari `detail_penjualan.harga_jual` item terpilih, bukan dari input. Perubahan `pakaian.harga_jual` di kemudian hari tidak mengubah `detail_penjualan.harga_jual` maupun `detail_retur.nominal_refund`. `metode_refund` dipilih manual dan boleh berbeda dari metode pembayaran asli. Ongkir tidak ikut direfund. |
 | **R8 — Finalitas & fitur turunan** | Retur boleh diubah atau dihapus jika salah input; observer sinkronkan `pakaian.status` otomatis. Tersedia halaman Detail Retur (read-only, tanpa cetak). Tambah Retur halaman penuh (`DESIGN.md §6.8`). Dropdown penjualan hanya menampilkan yang `sudah bayar` dan punya item belum diretur. |
 | **A1 — Retur setelah resell** | Blokir edit maupun hapus header retur bila **salah satu item** pada `detail_retur` sudah memiliki penjualan lanjutan. Contoh rantai: Penjualan #1 → Retur #1 → Penjualan #2 → Retur #2: Retur #1 terkunci (ada Penjualan #2), Retur #2 masih boleh dihapus selama belum ada Penjualan #3. |
-| **A2 — Kunci modal & hapus pakaian berriwayat** | Jika `pakaian` pernah punya riwayat di `detail_penjualan` atau `detail_retur`, maka `harga_beli` **tidak boleh diubah** dan item **tidak boleh dihapus** meskipun status kembali `tersedia`. Atribut non-biaya (nama, kategori, ukuran, harga jual) tetap boleh dikoreksi. Guard dipasang di `PembelianService::update()` dan `PakaianController::destroy()` dengan pesan validasi jelas. |
+| **A2 — Kunci modal & hapus pakaian berriwayat** | Jika `pakaian` pernah punya riwayat di `detail_penjualan` atau `detail_retur`, maka `harga_beli` **tidak boleh diubah** dan item **tidak boleh dihapus** meskipun status kembali `tersedia`. Atribut non-biaya (nama, kategori, ukuran, harga jual) tetap boleh dikoreksi, tetapi perubahan `pakaian.harga_jual` tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.nominal_refund`. Guard dipasang di `PembelianService::update()` dan `PakaianService::destroy()` dengan pesan validasi jelas. |
 
 ### 2.2 Pembayaran, Tanggal & Pembatalan (B1–B3)
 
@@ -52,7 +52,7 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, Blade, Ta
 | Komponen | Rumus |
 |---|---|
 | Penjualan lunas | `penjualan.status = sudah bayar` **saat ini** (tanpa ongkir, pakai `subtotal` atau `SUM(detail_penjualan.harga_jual)`. Seluruh `subtotal` tetap dihitung lalu dikurangi refund) |
-| Refund | `retur.total_refund` pada `retur.tanggal` — periode penjualan tidak berubah retroaktif |
+| Refund | `retur.total_refund` (Σ snapshot `detail_retur.nominal_refund`) pada `retur.tanggal` — periode penjualan tidak berubah retroaktif dan tidak dihitung ulang dari harga jual pakaian saat ini |
 | HPP / modal terjual | `Σ pakaian.harga_beli` item yang tidak ada di `detail_retur`, menggunakan nilai saat ini (tidak ada snapshot) |
 | Retur tunai/COD | Harga jual item diretur selalu mengurangi omzet pada periode `retur.tanggal` — tidak ada pengecualian refund Rp0 |
 | Catatan UI | *"Laba dihitung dari penjualan berstatus sudah bayar terkini berdasarkan tanggal nota; nilai periode lalu dapat berubah bila pelunasan dicatat belakangan. Belum termasuk biaya operasional."* |
@@ -206,8 +206,8 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 ## 5. Roadmap Fase Pengerjaan
 
 ### Phase 1 — Retur & Guard Existing
-- Migrasi baru: `retur.metode_refund` nullable, UNIQUE `retur.penjualan_id`, UNIQUE `detail_retur.detail_penjualan_id`
-- Model/relasi `Retur`, `DetailRetur` (nullable cast, relasi tambahan)
+- Migrasi baru: UNIQUE `retur.penjualan_id`, UNIQUE `detail_retur.detail_penjualan_id`, `retur.metode_refund` NOT NULL (revisi R5)
+- Model/relasi `Retur`, `DetailRetur` (cast enum `MetodePembayaran`, relasi tambahan)
 - Controller/Service/Request untuk Retur (index, create, store, show, edit, update, destroy)
 - View: Daftar Retur, Tambah Retur, Detail Retur (mengikuti `DESIGN.md §6.8`)
 - Observer retur: sinkron `pakaian.status` saat retur dibuat/diubah/dihapus
@@ -263,6 +263,7 @@ Berikut catatan struktur baru service laporan setelah refactor modular:
   - Metode: `labaRugi(array $query): array` (`filter`, `summary`, `details`)
   - Rumus HPP berbasis `detail_penjualan_id` (bukan `pakaian_id`)
   - Cast hasil `sum()` (`omzet`, `refund`, `hppPenjualan`, `hppRetur`) secara eksplisit ke `(int)` aman untuk driver SQLite maupun MySQL
+  - Refund dihitung dari `retur.total_refund` (jumlah snapshot `detail_retur.nominal_refund`), bukan dihitung ulang dari `pakaian.harga_jual` saat laporan dibuka
 - **LaporanPihakService** (di namespace `App\Services\Laporan`): `semuaPihak`, `supplier`, `pelanggan`
   - Method: `semuaPihak(array $query): array`, `supplier(array $query): array`, `pelanggan(array $query): array` (beserta helper pencarian, catatan pembayaran nota lalu, dan drilldown)
   - **Keluarkan** `stokPakaian()` dari class ini (dipindah ke `LaporanStokService`)

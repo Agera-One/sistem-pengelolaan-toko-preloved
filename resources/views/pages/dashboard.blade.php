@@ -28,7 +28,6 @@
     </div>
 
     <div class="mt-8 grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {{-- Blok: Tagihan Pelanggan --}}
         <div class="rounded-xl border border-stone-300 bg-white shadow-sm">
             <div class="flex items-center justify-between gap-2 border-b border-stone-200 px-5 py-4">
                 <div>
@@ -76,7 +75,6 @@
             @endif
         </div>
 
-        {{-- Blok: Tagihan ke Supplier --}}
         <div class="rounded-xl border border-stone-300 bg-white shadow-sm">
             <div class="flex items-center justify-between gap-2 border-b border-stone-200 px-5 py-4">
                 <div>

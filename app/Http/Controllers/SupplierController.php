@@ -5,42 +5,37 @@ namespace App\Http\Controllers;
 use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
 use App\Services\SupplierService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
 
 class SupplierController extends Controller
 {
     public function __construct(protected SupplierService $supplierService) {}
 
-    public function index(Request $request)
+    public function index(Request $request): View
     {
         return view('pages.supplier', $this->supplierService->index($request->query()));
     }
 
-    public function store(SupplierRequest $request)
+    public function store(SupplierRequest $request): RedirectResponse
     {
         $this->supplierService->store($request->validated());
 
-        return redirect()->route('supplier.index')->with('success', 'Data supplier berhasil di tambahkan');
+        return redirect()->route('supplier.index')->with('success', __('messages.flash.supplier.ditambahkan'));
     }
 
-    public function update(SupplierRequest $request, Supplier $supplier)
+    public function update(SupplierRequest $request, Supplier $supplier): RedirectResponse
     {
-        $supplier->update($request->validated());
+        $this->supplierService->update($supplier, $request->validated());
 
-        return redirect()->route('supplier.index')->with('success', 'Data supplier berhasil di perbarui');
+        return redirect()->route('supplier.index')->with('success', __('messages.flash.supplier.diperbarui'));
     }
 
-    public function destroy(Supplier $supplier)
+    public function destroy(Supplier $supplier): RedirectResponse
     {
-        if ($supplier->pembelian()->exists()) {
-            throw ValidationException::withMessages([
-                'supplier' => 'Supplier tidak dapat dihapus karena memiliki riwayat pembelian.',
-            ]);
-        }
+        $this->supplierService->destroy($supplier);
 
-        $supplier->delete();
-
-        return redirect()->route('supplier.index')->with('success', 'Data supplier berhasil di hapus');
+        return redirect()->route('supplier.index')->with('success', __('messages.flash.supplier.dihapus'));
     }
 }

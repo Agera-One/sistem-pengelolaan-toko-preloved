@@ -19,7 +19,6 @@
     </div>
 
     <div class="mt-6 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
-        {{-- Snapshot Cards (mengabaikan filter tanggal) --}}
         <div class="rounded-xl border border-stone-300 bg-white p-6 shadow-sm">
             <div class="flex items-start gap-3">
                 <div class="flex-shrink-0 rounded-xl bg-emerald-50 p-3">
@@ -55,12 +54,8 @@
                 </div>
             </div>
         </div>
-
-        {{-- Snapshot: Terjual (note: this should be different) --}}
-        <!-- The 4th card will show "Diretur" but it's part of pergerakan, not snapshot -->
     </div>
 
-    {{-- Pergerakan (mengikuti rentang tanggal filter) --}}
     <div class="mt-8 rounded-xl border border-stone-300 bg-white p-6 shadow-sm">
         <form method="GET" class="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3 lg:grid-cols-6">
             <div>
@@ -76,19 +71,16 @@
         </form>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
-            {{-- Masuk --}}
             <div class="rounded-xl border border-stone-300 bg-white p-4">
                 <p class="text-stone-600 text-sm">Masuk</p>
                 <p class="text-3xl font-bold text-stone-900 mt-1">{{ $pergerakan['masuk']['value'] }} item</p>
             </div>
 
-            {{-- Terjual (periode) --}}
             <div class="rounded-xl border border-stone-300 bg-white p-4">
                 <p class="text-stone-600 text-sm">Terjual (periode)</p>
                 <p class="text-3xl font-bold text-stone-900 mt-1">{{ $pergerakan['terjual']['value'] }} item</p>
             </div>
 
-            {{-- Diretur --}}
             <div class="rounded-xl border border-stone-300 bg-white p-4">
                 <p class="text-stone-600 text-sm">Diretur</p>
                 <p class="text-3xl font-bold text-stone-900 mt-1">{{ $pergerakan['diretur']['value'] }} kejadian</p>
@@ -97,7 +89,6 @@
         </div>
     </div>
 
-    {{-- Catatan privasi: hanya tampilkan nama, kode, status --}}
     <div class="mt-8 text-stone-500 text-xs">
         <p>Privasi (L10): hanya ditampilkan identitas operasional minimum: <strong>nama</strong>, <strong>kode</strong>, dan <strong>status</strong>. Tidak ada nomor telepon, alamat, atau email.</p>
     </div>

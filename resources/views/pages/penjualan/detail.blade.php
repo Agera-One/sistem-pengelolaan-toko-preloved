@@ -96,7 +96,6 @@
             </div>
 
             <div class="space-y-5">
-                {{-- Informasi Pelanggan --}}
                 <section class="rounded-xl border border-stone-300 bg-white p-4" aria-labelledby="judul-pelanggan">
                     <h2 id="judul-pelanggan" class="font-semibold text-stone-900">Informasi Pelanggan</h2>
 
@@ -140,7 +139,6 @@
                     </div>
                 </section>
 
-                {{-- Ringkasan Penjualan --}}
                 <section class="rounded-xl border border-stone-300 bg-white p-4" aria-labelledby="judul-ringkasan">
                     <div class="flex items-center gap-2.5">
                         <h2 id="judul-ringkasan" class="font-semibold text-stone-900">Ringkasan Penjualan</h2>
@@ -184,7 +182,6 @@
                     </div>
                 </section>
 
-                {{-- Informasi Pembayaran --}}
                 @if ($sudahBayar && $pembayaran)
                     <section class="rounded-2xl border border-stone-300 bg-white p-4" aria-labelledby="judul-pembayaran">
                         <div class="flex items-center justify-between">

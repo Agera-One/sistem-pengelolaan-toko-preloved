@@ -44,7 +44,7 @@ Fungsi: data pemasok pakaian preloved.
 - **Relasi**: `supplier.id` 1—N `pembelian.supplier_id` (restrict; `Pembelian::supplier()`/`Supplier::pembelian()`).
 - **Constraints & Indexes**: UNIQUE `kode`, UNIQUE `nomor_telepon`. Tidak ada index `nama`/`kabupaten_kota` (pencarian via `LIKE`).
 - **Kode otomatis**: `CodeGeneratorService::supplier()` prefix `SPL`; dibuat di luar transaksi DB (hanya 1 insert, risiko bentrok rendah).
-- **Aturan bisnis**: `nomor_telepon` unik (validasi `SupplierRequest` + DB); `kode` readonly. CRUD modal di index. `[TARGET PRD US-02]`: data yang sudah punya transaksi tidak bisa dihapus dengan pesan jelas — **belum diimplementasikan**: `SupplierController::destroy()` langsung `$supplier->delete()`; bila direferensikan `pembelian`, FK `restrict` melempar exception DB (tidak ada flash `error`).
+- **Aturan bisnis**: `nomor_telepon` unik (validasi `SupplierRequest` + DB); `kode` readonly. CRUD modal di index. Data yang sudah punya transaksi tidak bisa dihapus: `SupplierController::destroy()` memeriksa `pembelian()->exists()` dan melempar `ValidationException` dengan pesan jelas sebelum `$supplier->delete()`.
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode,nama,nomor_telepon,kabupaten_kota`); accessor `inisial`; tidak ada cast enum. Jangan hardcode kode prefix di luar service.
 
 ## Tabel `pelanggan`
@@ -63,7 +63,7 @@ Fungsi: data pembeli pakaian (mengandung PII).
 - **Relasi**: `pelanggan.id` 1—N `penjualan.pelanggan_id` (restrict; `Penjualan::pelanggan()`/`Pelanggan::penjualan()`).
 - **Constraints & Indexes**: UNIQUE `kode`, UNIQUE `nomor_telepon`. Tidak ada index `nama`.
 - **Kode otomatis**: `CodeGeneratorService::pelanggan()` prefix `PLG`.
-- **Aturan bisnis**: `nomor_telepon` unik; CRUD modal. `[TARGET PRD US-02]`: larangan hapus pelanggan bertransaksi dengan pesan jelas — **belum ada guard** di `PelangganController::destroy()` (FK restrict akan error DB).
+- **Aturan bisnis**: `nomor_telepon` unik; CRUD modal. Data yang sudah punya transaksi tidak bisa dihapus: `PelangganController::destroy()` memeriksa `penjualan()->exists()` dan melempar `ValidationException` dengan pesan jelas sebelum `$pelanggan->delete()`.
 - **Privasi (PRD / UU No. 27/2022)**: `nama`, `nomor_telepon`, `alamat` adalah data pribadi. Jangan tampilkan di log/debug/error, jangan ekspor bebas, jangan buka aplikasi ke internet; lindungi akses di balik `auth`.
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode,nama,nomor_telepon,alamat`); accessor `inisial`; tidak ada cast enum.
 
@@ -84,5 +84,5 @@ Fungsi: data pembeli pakaian (mengandung PII).
 | US-02 CRUD + cari supplier/pelanggan | Ada |
 | Kode SPL/PLG otomatis | Ada |
 | Nomor telepon unik | Ada (validasi + UNIQUE) |
-| Larangan hapus data bertransaksi dengan pesan jelas | **Belum ada** (error FK) |
+| Larangan hapus data bertransaksi dengan pesan jelas | Ada (`SupplierController::destroy` / `PelangganController::destroy` → `ValidationException`) |
 | Privasi data pelanggan | Wajib dijaga (belum ada fitur masking/audit) |

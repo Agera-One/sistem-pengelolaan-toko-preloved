@@ -152,11 +152,7 @@
                                 </td>
 
                                 <td class="px-4 py-3.5">
-                                    @if ($r->metode_refund)
-                                        <x-metode-pembayaran-badge :metode="$r->metode_refund" />
-                                    @else
-                                        <span class="text-stone-500">-</span>
-                                    @endif
+                                    <x-metode-pembayaran-badge :metode="$r->metode_refund" />
                                 </td>
 
                                 <td class="px-4 py-3.5 text-center">

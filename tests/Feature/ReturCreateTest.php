@@ -119,6 +119,7 @@ class ReturCreateTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->toDateString(),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => (string) $this->detail1->id,
@@ -148,6 +149,7 @@ class ReturCreateTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->toDateString(),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => (string) $this->detail1->id,
@@ -176,6 +178,7 @@ class ReturCreateTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->toDateString(),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'alasan' => 'Salah ukuran',
@@ -184,6 +187,24 @@ class ReturCreateTest extends TestCase
             ]);
 
         $response->assertSessionHasErrors('detail_items.0.detail_penjualan_id');
+        $this->assertDatabaseCount('retur', 0);
+    }
+
+    public function test_create_retur_tanpa_metode_refund_ditolak(): void
+    {
+        $response = $this->actingAs($this->user)
+            ->post(route('retur.store'), [
+                'penjualan_id' => $this->penjualan->id,
+                'tanggal' => now()->toDateString(),
+                'detail_items' => [
+                    [
+                        'detail_penjualan_id' => (string) $this->detail1->id,
+                        'alasan' => 'Salah ukuran',
+                    ],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('metode_refund');
         $this->assertDatabaseCount('retur', 0);
     }
 }

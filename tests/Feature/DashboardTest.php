@@ -186,7 +186,7 @@ class DashboardTest extends TestCase
         DetailRetur::create([
             'retur_id' => $retur->id,
             'detail_penjualan_id' => $detailLaluA->id,
-            'harga' => 300000,
+            'nominal_refund' => 300000,
             'alasan' => 'Salah ukuran',
         ]);
 

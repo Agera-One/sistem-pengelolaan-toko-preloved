@@ -90,15 +90,12 @@
         </tbody>
     </table>
 
-    {{-- Pagination --}}
     {{ $rows->links('vendor.pagination.custom') }}
 
-    {{-- Drill-down panel bila dipilih KPI --}}
     @if($drilldown)
         <div class="mt-8 rounded-xl border border-stone-300 bg-white p-6">
             <h2 class="text-xl font-semibold mb-4 text-stone-900">{{ $drilldown['judul'] }}</h2>
 
-            {{-- Menampilkan transaksi terpilih berdasarkan KPI --}}
             <div class="overflow-x-auto">
                 <table class="w-full text-left">
                     <thead class="border-b border-stone-300 bg-stone-50 text-stone-600">
@@ -133,7 +130,6 @@
                     </tbody>
                 </table>
             </div>
-            {{-- Pagination drill-down --}}
             {{ $drilldown['transaksi']->links('vendor.pagination.custom') }}
         </div>
     @endif

@@ -2,13 +2,12 @@
 
 namespace App\Services;
 
-use App\Enums\PakaianStatus;
 use App\Enums\PenjualanStatus;
 use App\Models\DetailPenjualan;
 use App\Models\Pakaian;
 use App\Models\Pelanggan;
 use App\Models\Penjualan;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,19 +35,20 @@ class PenjualanService
 
     public function show(Penjualan $penjualan): array
     {
-        $sudahBayar = $penjualan->status->value === 'sudah bayar';
-        $pembayaran = $sudahBayar ? $penjualan->pembayaran : null;
+        $penjualan->loadMissing(['pelanggan', 'pakaian', 'pembayaran']);
+
+        $sudahBayar = $penjualan->status === PenjualanStatus::SUDAH_BAYAR;
 
         return [
             'penjualan' => $penjualan,
             'sudahBayar' => $sudahBayar,
-            'pembayaran' => $pembayaran,
+            'pembayaran' => $sudahBayar ? $penjualan->pembayaran : null,
         ];
     }
 
     public function create(): array
     {
-        $pakaian = Pakaian::where('status', PakaianStatus::TERSEDIA)
+        $pakaian = Pakaian::tersedia()
             ->latest('id')
             ->get();
 
@@ -66,9 +66,12 @@ class PenjualanService
 
             $pakaianIds = $items->pluck('pakaian_id')->map(fn ($id) => (int) $id)->unique()->all();
 
-            $this->lockPakaianTersedia($pakaianIds);
+            Pakaian::tersedia()
+                ->whereIn('id', $pakaianIds)
+                ->lockForUpdate()
+                ->get();
 
-            $penjualan = Penjualan::forceCreate([
+            $penjualan = Penjualan::create([
                 'tanggal' => $data['tanggal'],
                 'kode' => $this->codeGenerator->penjualan(),
                 'pelanggan_id' => $data['pelanggan_id'],
@@ -83,19 +86,19 @@ class PenjualanService
 
     public function edit(Penjualan $penjualan): array
     {
-        $this->assertBelumBayar($penjualan);
-
-        $pakaian = Pakaian::where('status', PakaianStatus::TERSEDIA)
-            ->orWhereIn('id', $penjualan->pakaian()->pluck('pakaian.id'))
+        $pakaian = Pakaian::query()
+            ->where(function (Builder $query) use ($penjualan) {
+                $query->tersedia()
+                    ->orWhereIn('id', $penjualan->pakaian()->pluck('pakaian.id'));
+            })
             ->latest('id')
             ->get();
 
-        $items = DB::table('detail_penjualan')
-            ->where('penjualan_id', $penjualan->getKey())
+        $items = $penjualan->detailPenjualan()
             ->get(['pakaian_id', 'harga_jual'])
-            ->map(fn ($row) => [
-                'pakaian_id' => $row->pakaian_id,
-                'harga_jual' => (int) $row->harga_jual,
+            ->map(fn (DetailPenjualan $detail) => [
+                'pakaian_id' => $detail->pakaian_id,
+                'harga_jual' => (int) $detail->harga_jual,
             ])
             ->all();
 
@@ -104,7 +107,7 @@ class PenjualanService
         return array_merge($this->dataForm($pakaian, $items), [
             'penjualan' => $penjualan,
             'pelanggan' => Pelanggan::orderBy('nama')->get(),
-            'tanggal' => Carbon::parse($penjualan->tanggal)->toDateString(),
+            'tanggal' => $penjualan->tanggal->toDateString(),
             'pelangganId' => $penjualan->pelanggan_id,
             'ongkirAwal' => $ongkir > 0 ? number_format($ongkir, 0, ',', '.') : '',
         ]);
@@ -113,21 +116,15 @@ class PenjualanService
     public function update(Penjualan $penjualan, array $data): Penjualan
     {
         return DB::transaction(function () use ($penjualan, $data) {
-            $penjualan = Penjualan::query()->lockForUpdate()->findOrFail($penjualan->getKey());
-            $this->assertBelumBayar($penjualan);
-
             $items = collect($data['items']);
             $totals = $this->hitungTotal($items, $data['ongkir']);
 
-            $pakaianIds = $items->pluck('pakaian_id')->map(fn ($id) => (int) $id)->unique()->all();
-            $this->lockPakaianUntukUpdate($penjualan, $pakaianIds);
-
-            $penjualan->forceFill([
+            $penjualan->update([
                 'tanggal' => $data['tanggal'],
                 'pelanggan_id' => $data['pelanggan_id'],
-            ] + $totals)->save();
+            ] + $totals);
 
-            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
+            $penjualan->detailPenjualan()->get()->each->delete();
 
             $this->simpanDetail($penjualan, $items);
 
@@ -135,74 +132,23 @@ class PenjualanService
         });
     }
 
-    public function destroy(Penjualan $penjualan)
+    public function destroy(Penjualan $penjualan): void
     {
+        if ($penjualan->retur()->exists()) {
+            throw ValidationException::withMessages([
+                'penjualan' => __('messages.layanan.penjualan.tidak_bisa_dihapus'),
+            ]);
+        }
+
         DB::transaction(function () use ($penjualan) {
-            $penjualan = Penjualan::query()->lockForUpdate()->findOrFail($penjualan->getKey());
-
-            if ($penjualan->retur()->exists()) {
-                throw ValidationException::withMessages([
-                    'penjualan' => 'Penjualan ini tidak dapat dihapus karena sudah ada retur yang terkait.',
-                ]);
-            }
-
-            $this->assertBelumBayar($penjualan);
-
-            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
+            $penjualan->detailPenjualan()->get()->each->delete();
             $penjualan->delete();
         });
     }
 
-    protected function lockPakaianTersedia(array $pakaianIds): void
+    protected function hitungTotal(Collection $items, int|string $ongkir): array
     {
-        $pakaian = Pakaian::query()
-            ->whereIn('id', $pakaianIds)
-            ->where('status', PakaianStatus::TERSEDIA->value)
-            ->lockForUpdate()
-            ->get();
-
-        if ($pakaian->count() !== count($pakaianIds)) {
-            throw ValidationException::withMessages([
-                'items' => 'Ada pakaian yang sudah terjual atau tidak tersedia.',
-            ]);
-        }
-    }
-
-    protected function lockPakaianUntukUpdate(Penjualan $penjualan, array $pakaianIds): void
-    {
-        $pakaianLama = $penjualan->detailPenjualan()
-            ->pluck('pakaian_id')
-            ->map(fn ($id) => (int) $id)
-            ->all();
-
-        $pakaian = Pakaian::query()
-            ->whereIn('id', $pakaianIds)
-            ->lockForUpdate()
-            ->get();
-
-        $valid = $pakaian->count() === count($pakaianIds)
-            && $pakaian->every(fn (Pakaian $item) => $item->status === PakaianStatus::TERSEDIA
-                || in_array((int) $item->getKey(), $pakaianLama, true));
-
-        if (! $valid) {
-            throw ValidationException::withMessages([
-                'items' => 'Ada pakaian yang sudah terjual atau tidak tersedia.',
-            ]);
-        }
-    }
-
-    protected function assertBelumBayar(Penjualan $penjualan): void
-    {
-        if ($penjualan->status === PenjualanStatus::SUDAH_BAYAR) {
-            throw ValidationException::withMessages([
-                'penjualan' => 'Penjualan yang sudah dibayar tidak dapat diubah atau dihapus. Hapus pembayaran terlebih dahulu.',
-            ]);
-        }
-    }
-
-    protected function hitungTotal(Collection $items, $ongkir): array
-    {
-        $subtotal = $items->sum('harga_jual');
+        $subtotal = (int) $items->sum('harga_jual');
         $ongkir = (int) $ongkir;
 
         return [
@@ -214,65 +160,67 @@ class PenjualanService
 
     protected function simpanDetail(Penjualan $penjualan, Collection $items): void
     {
-        foreach ($items as $item) {
-            $penjualan->detailPenjualan()->create([
+        $penjualan->detailPenjualan()->createMany(
+            $items->map(fn (array $item) => [
                 'pakaian_id' => $item['pakaian_id'],
                 'harga_jual' => $item['harga_jual'],
-            ]);
-        }
+            ])->all()
+        );
     }
 
     protected function dataForm(Collection $pakaian, array $items = []): array
     {
-        $angka = fn ($v) => $v === null || $v === '' ? '' : (float) $v;
-        $pakaianById = $pakaian->keyBy(fn ($b) => $b->getKey());
+        $pakaianById = $pakaian->keyBy(fn (Pakaian $item) => $item->getKey());
+        $sumber = collect(old('items') ?: $items ?: [[]]);
 
-        $buatBaris = function ($index, array $item, bool $template = false) use ($pakaianById, $angka): array {
-            $pakaianId = $item['pakaian_id'] ?? null;
-            $selected = filled($pakaianId) ? $pakaianById->get($pakaianId) : null;
-
-            $harga = $item['harga_jual'] ?? null;
-            if (blank($harga) && $selected) {
-                $harga = (int) $selected->harga_jual;
-            }
-
-            return [
-                'index' => $index,
-                'template' => $template,
-                'pakaian_id' => $pakaianId,
-                'kategori' => $selected?->kategori?->value,
-                'lingkar' => $selected ? $angka($selected->lingkar) : '',
-                'panjang' => $selected ? $angka($selected->panjang) : '',
-                'harga_beli' => $selected ? (int) $selected->harga_beli : null,
-                'harga_jual' => blank($harga)
-                    ? ''
-                    : number_format((int) preg_replace('/\D/', '', (string) $harga), 0, ',', '.'),
-            ];
-        };
-
-        $sumber = old('items') ?: $items;
-        $sumber = $sumber ?: [[]];
-
-        $rows = [];
-        foreach ($sumber as $i => $item) {
-            $rows[] = $buatBaris($i, (array) $item);
-        }
-        $rows[] = $buatBaris('__INDEX__', [], true);
+        $rows = $sumber
+            ->map(fn ($item, $index) => $this->buatBaris($index, (array) $item, $pakaianById))
+            ->all();
+        $rows[] = $this->buatBaris('__INDEX__', [], $pakaianById, true);
 
         return [
             'rows' => $rows,
-            'pakaianOptions' => $pakaian->map(fn ($b) => [
-                'id' => $b->getKey(),
-                'label' => "{$b->kode} — {$b->nama}",
-                'kategori' => $b->kategori?->value,
-                'lingkar' => $angka($b->lingkar),
-                'panjang' => $angka($b->panjang),
-                'harga_jual' => (int) $b->harga_jual,
-                'harga_beli' => (int) $b->harga_beli,
+            'pakaianOptions' => $pakaian->map(fn (Pakaian $item) => [
+                'id' => $item->getKey(),
+                'label' => "{$item->kode} — {$item->nama}",
+                'kategori' => $item->kategori?->value,
+                'lingkar' => $this->angkaForm($item->lingkar),
+                'panjang' => $this->angkaForm($item->panjang),
+                'harga_jual' => (int) $item->harga_jual,
+                'harga_beli' => (int) $item->harga_beli,
             ])->values()->all(),
             'tanggal' => now()->toDateString(),
             'pelangganId' => null,
             'ongkirAwal' => '',
         ];
+    }
+
+    private function buatBaris(int|string $index, array $item, Collection $pakaianById, bool $template = false): array
+    {
+        $pakaianId = $item['pakaian_id'] ?? null;
+        $pakaian = filled($pakaianId) ? $pakaianById->get($pakaianId) : null;
+
+        $harga = $item['harga_jual'] ?? null;
+        if (blank($harga) && $pakaian) {
+            $harga = (int) $pakaian->harga_jual;
+        }
+
+        return [
+            'index' => $index,
+            'template' => $template,
+            'pakaian_id' => $pakaianId,
+            'kategori' => $pakaian?->kategori?->value,
+            'lingkar' => $pakaian ? $this->angkaForm($pakaian->lingkar) : '',
+            'panjang' => $pakaian ? $this->angkaForm($pakaian->panjang) : '',
+            'harga_beli' => $pakaian ? (int) $pakaian->harga_beli : null,
+            'harga_jual' => blank($harga)
+                ? ''
+                : number_format((int) preg_replace('/\D/', '', (string) $harga), 0, ',', '.'),
+        ];
+    }
+
+    private function angkaForm(mixed $nilai): float|string
+    {
+        return $nilai === null || $nilai === '' ? '' : (float) $nilai;
     }
 }

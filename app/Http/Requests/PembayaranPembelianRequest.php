@@ -2,43 +2,25 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Database\Eloquent\Model;
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
-
-class PembayaranPembelianRequest extends FormRequest
+class PembayaranPembelianRequest extends PembayaranRequest
 {
-    public function authorize(): bool
+    protected function fieldTransaksi(): string
     {
-        return true;
+        return 'pembelian_id';
     }
 
-    public function rules(): array
+    protected function tabelTransaksi(): string
     {
-        $pembayaran = $this->route('pembayaran_pembelian');
-
-        return [
-            'pembelian_id'          => [
-                'required',
-                'exists:pembelian,id',
-                Rule::unique('pembayaran_pembelian', 'pembelian_id')
-                    ->ignore($pembayaran instanceof Model ? $pembayaran->getKey() : $pembayaran),
-            ],
-            'tanggal'               => 'required|date',
-            'metode_pembayaran'     => 'required|in:tunai,ewallet,bank',
-        ];
+        return 'pembelian';
     }
 
-    public function messages(): array
+    protected function tabelPembayaran(): string
     {
-        return [
-            'pembelian_id.required'      => 'Pembelian wajib dipilih',
-            'pembelian_id.exists'        => 'Data pembelian tidak ditemukan.',
-            'pembelian_id.unique'        => 'Pembelian ini sudah memiliki data pembayaran.',
-            'tanggal.required'           => 'Tanggal bayar wajib diisi.',
-            'tanggal.date'               => 'Format tanggal tidak valid.',
-            'metode_pembayaran.required' => 'Pilih metode pembayaran.',
-            'metode_pembayaran.in'       => 'Metode pembayaran harus tunai, e-wallet, atau bank.',
-        ];
+        return 'pembayaran_pembelian';
+    }
+
+    protected function namaTransaksi(): string
+    {
+        return 'Pembelian';
     }
 }

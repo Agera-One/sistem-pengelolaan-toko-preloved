@@ -9,9 +9,8 @@ use App\Models\Pakaian;
 use App\Models\Pembelian;
 use App\Models\Supplier;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class PembelianService
 {
@@ -29,20 +28,21 @@ class PembelianService
                 ->latest('id')
                 ->paginate(10)
                 ->withQueryString(),
-            'supplier' => Supplier::orderBy('nama')->get(),
+            'supplier' => $this->daftarSupplier(),
             'statuses' => PembelianStatus::cases(),
         ];
     }
 
-    public function show(Pembelian $pembelian)
+    public function show(Pembelian $pembelian): array
     {
-        $sudahBayar = $pembelian->status->value === 'sudah bayar';
-        $pembayaran = $sudahBayar ? $pembelian->pembayaran : null;
+        $pembelian->loadMissing(['supplier', 'user', 'pakaian', 'pembayaran']);
+
+        $sudahBayar = $pembelian->status === PembelianStatus::SUDAH_BAYAR;
 
         return [
             'pembelian' => $pembelian,
             'sudahBayar' => $sudahBayar,
-            'pembayaran' => $pembayaran,
+            'pembayaran' => $sudahBayar ? $pembelian->pembayaran : null,
         ];
     }
 
@@ -50,7 +50,7 @@ class PembelianService
     {
         return [
             'kode' => $this->codeGenerator->pembelian(),
-            'supplier' => Supplier::orderBy('nama')->get(),
+            'supplier' => $this->daftarSupplier(),
             'kategori' => KategoriPakaian::cases(),
         ];
     }
@@ -64,22 +64,19 @@ class PembelianService
             $pembelian = Pembelian::create([
                 'kode' => $this->codeGenerator->pembelian(),
                 'tanggal' => $data['tanggal'],
-                'total' => $items->sum(fn ($r) => (int) $r['harga_beli']),
+                'total' => (int) $items->sum(fn (array $row) => (int) $row['harga_beli']),
                 'supplier_id' => $data['supplier_id'],
                 'user_id' => $userId,
             ]);
 
-            $pakaianData = [];
+            $pakaianData = $items
+                ->map(fn (array $row, int $index) => Arr::only($row, self::FIELD_BARANG) + [
+                    'kode' => $kodePakaian[$index],
+                    'status' => PakaianStatus::TERSEDIA,
+                ])
+                ->all();
 
-            foreach ($items as $i => $row) {
-                $pakaianData[] = Arr::only($row, self::FIELD_BARANG) + [
-                    'pembelian_id' => $pembelian->id,
-                    'kode' => $kodePakaian[$i],
-                    'status' => PakaianStatus::TERSEDIA->value,
-                ];
-            }
-
-            Pakaian::insert($pakaianData);
+            $pembelian->pakaian()->createMany($pakaianData);
 
             return $pembelian;
         });
@@ -87,8 +84,7 @@ class PembelianService
 
     public function edit(Pembelian $pembelian): array
     {
-        $this->assertBelumBayar($pembelian);
-
+        $pembelian->loadMissing('pakaian');
         $lockedIds = $this->lockedPakaianIds($pembelian);
 
         $rows = old('items') ?: $pembelian->pakaian
@@ -103,11 +99,11 @@ class PembelianService
 
         return [
             'pembelian' => $pembelian,
-            'supplier' => Supplier::orderBy('nama')->get(),
+            'supplier' => $this->daftarSupplier(),
             'kategori' => KategoriPakaian::cases(),
             'lockedIds' => $lockedIds,
             'rows' => $rows ?: [['locked' => false]],
-            'tanggal' => old('tanggal', Carbon::parse($pembelian->tanggal)->format('Y-m-d')),
+            'tanggal' => old('tanggal', $pembelian->tanggal->format('Y-m-d')),
             'supplierId' => old('supplier_id', $pembelian->supplier_id),
         ];
     }
@@ -115,28 +111,16 @@ class PembelianService
     public function update(Pembelian $pembelian, array $data): Pembelian
     {
         return DB::transaction(function () use ($pembelian, $data) {
-            $pembelian = Pembelian::query()->lockForUpdate()->findOrFail($pembelian->getKey());
-            $this->assertBelumBayar($pembelian);
-
             $items = collect($data['items'] ?? []);
-            $locked = $this->lockedPakaianQuery($pembelian)->get()->keyBy('id');
-            $editable = $this->editablePakaianQuery($pembelian)->get()->keyBy('id');
+            $locked = $pembelian->pakaian()
+                ->where('status', '!=', PakaianStatus::TERSEDIA->value)
+                ->get()
+                ->keyBy('id');
+            $editable = $pembelian->pakaian()->tersedia()->get()->keyBy('id');
 
-            $submittedIds = $items
-                ->pluck('id')
-                ->filter(fn ($id) => filled($id))
-                ->map(fn ($id) => (int) $id)
-                ->all();
-
-            if ($locked->keys()->diff($submittedIds)->isNotEmpty()) {
-                throw ValidationException::withMessages([
-                    'items' => 'Pakaian yang sudah terjual atau memiliki riwayat penjualan tidak dapat dihapus dari pembelian.',
-                ]);
-            }
-
-            $newCount = $items->filter(fn ($r) => blank($r['id'] ?? null))->count();
+            $newCount = $items->filter(fn (array $row) => blank($row['id'] ?? null))->count();
             $kodeBaru = $newCount > 0 ? $this->codeGenerator->pakaian($newCount) : [];
-            $n = 0;
+            $nomorUrut = 0;
             $keptIds = [];
 
             foreach ($items as $row) {
@@ -144,7 +128,7 @@ class PembelianService
 
                 if (blank($row['id'] ?? null)) {
                     $pakaian = $pembelian->pakaian()->create($attributes + [
-                        'kode' => $kodeBaru[$n++],
+                        'kode' => $kodeBaru[$nomorUrut++],
                         'status' => PakaianStatus::TERSEDIA,
                     ]);
                     $keptIds[] = $pakaian->id;
@@ -155,82 +139,52 @@ class PembelianService
                 $id = (int) $row['id'];
 
                 if ($lockedPakaian = $locked->get($id)) {
-                    if ((int) ($attributes['harga_beli'] ?? 0) !== (int) $lockedPakaian->harga_beli) {
-                        throw ValidationException::withMessages([
-                            'items' => 'Harga beli pakaian yang sudah terjual atau memiliki riwayat penjualan tidak dapat diubah.',
-                        ]);
-                    }
-
                     $lockedPakaian->update(Arr::except($attributes, ['harga_beli']));
 
                     continue;
                 }
 
                 $pakaian = $editable->get($id)
-                    ?? throw new \RuntimeException('Pakaian tidak valid.');
+                    ?? throw new \RuntimeException(__('messages.layanan.pakaian.tidak_valid'));
 
                 $pakaian->update($attributes);
                 $keptIds[] = $pakaian->id;
             }
 
-            $idsToDelete = $editable->except($keptIds)->pluck('id');
-            if ($idsToDelete->isNotEmpty()) {
-                Pakaian::whereIn('id', $idsToDelete)->delete();
-            }
+            $editable->except($keptIds)->each->delete();
 
             $pembelian->update([
                 'tanggal' => $data['tanggal'],
                 'supplier_id' => $data['supplier_id'],
-                'total' => $pembelian->pakaian()->sum('harga_beli'),
+                'total' => (int) $pembelian->pakaian()->sum('harga_beli'),
             ]);
 
             return $pembelian;
         });
     }
 
-    public function destroy(Pembelian $pembelian): void
+    public function destroy(Pembelian $pembelian): bool
     {
-        DB::transaction(function () use ($pembelian) {
-            $pembelian = Pembelian::query()->lockForUpdate()->findOrFail($pembelian->getKey());
-            $this->assertBelumBayar($pembelian);
+        if ($pembelian->pakaian()->exists() || $pembelian->pembayaran()->exists()) {
+            return false;
+        }
 
-            if ($pembelian->pakaian()->exists() || $pembelian->pembayaran()->exists()) {
-                throw ValidationException::withMessages([
-                    'pembelian' => 'Pembelian tidak dapat dihapus karena masih memiliki pakaian atau pembayaran.',
-                ]);
-            }
+        $pembelian->delete();
 
-            $pembelian->delete();
-        });
+        return true;
     }
 
-    private function lockedPakaianQuery(Pembelian $pembelian)
+    private function daftarSupplier(): Collection
     {
-        return $pembelian->pakaian()->where(function ($query) {
-            $query->where('status', '!=', PakaianStatus::TERSEDIA->value)
-                ->orWhereHas('detailPenjualan');
-        });
-    }
-
-    private function editablePakaianQuery(Pembelian $pembelian)
-    {
-        return $pembelian->pakaian()
-            ->where('status', PakaianStatus::TERSEDIA->value)
-            ->whereDoesntHave('detailPenjualan');
+        return Supplier::orderBy('nama')->get();
     }
 
     private function lockedPakaianIds(Pembelian $pembelian): array
     {
-        return $this->lockedPakaianQuery($pembelian)->pluck('id')->all();
-    }
-
-    private function assertBelumBayar(Pembelian $pembelian): void
-    {
-        if ($pembelian->status === PembelianStatus::SUDAH_BAYAR) {
-            throw ValidationException::withMessages([
-                'pembelian' => 'Pembelian yang sudah dibayar tidak dapat diubah atau dihapus. Hapus pembayaran terlebih dahulu.',
-            ]);
-        }
+        return $pembelian->pakaian
+            ->reject(fn (Pakaian $pakaian) => $pakaian->status === PakaianStatus::TERSEDIA)
+            ->pluck('id')
+            ->all();
     }
 
     private function toFormRow(Pakaian $pakaian): array

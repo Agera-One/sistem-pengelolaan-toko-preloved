@@ -19,7 +19,6 @@
     </div>
 
     <div class="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        <!-- Kartu: Laporan Penjualan -->
         <a href="{{ route('laporan.penjualan') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -36,7 +35,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Pembelian -->
         <a href="{{ route('laporan.pembelian') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -53,7 +51,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Buku Harian -->
         <a href="{{ route('laporan.buku-harian') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -70,7 +67,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Semua Transaksi -->
         <a href="{{ route('laporan.semua-transaksi') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -87,7 +83,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Laba dan Rugi -->
         <a href="{{ route('laporan.laba-rugi') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -104,7 +99,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Semua Pihak -->
         <a href="{{ route('laporan.semua-pihak') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -121,7 +115,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Supplier -->
         <a href="{{ route('laporan.supplier') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -138,7 +131,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Pelanggan -->
         <a href="{{ route('laporan.pelanggan') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
@@ -155,7 +147,6 @@
             </div>
         </a>
 
-        <!-- Kartu: Laporan Stok Pakaian -->
         <a href="{{ route('laporan.stok-pakaian') }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
             <div>
                 <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand transition group-hover:bg-brand group-hover:text-white">
