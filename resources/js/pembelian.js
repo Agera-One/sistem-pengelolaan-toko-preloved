@@ -179,6 +179,32 @@ function initPembelianIndex() {
         return (words[0][0] + (words[1]?.[0] || '')).toUpperCase();
     };
 
+    const getStatusStyle = (statusKey) => {
+        return statusStyles[statusKey] || statusStyles.default;
+    };
+
+    const renderDetailItems = (itemsBody, items) => {
+        if (!itemsBody) return;
+
+        itemsBody.innerHTML = items.length
+            ? items.map((item) => `
+                <div class="flex items-center gap-3 px-4 py-3">
+                    <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shirt preview-icon"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p class="truncate font-medium text-stone-900">${escapeHtml(item.nama)}</p>
+                        <p class="text-stone-500">Harga jual ${formatRupiahFull(item.harga_jual)}</p>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        <p class="font-medium text-stone-900">${formatRupiahFull(item.harga_beli)}</p>
+                        <p class="text-xs text-stone-400">Harga beli</p>
+                    </div>
+                </div>
+            `).join('')
+            : `<p class="px-4 py-6 text-center text-stone-400">Tidak ada pakaian.</p>`;
+    };
+
     document.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-detail-open="modal-detail"]');
         if (!trigger) return;
@@ -192,36 +218,18 @@ function initPembelianIndex() {
         if (supplierInitial) supplierInitial.textContent = getInitials(trigger.dataset.suppliernama);
         if (userInitial) userInitial.textContent = getInitials(trigger.dataset.usernama);
 
-        if (itemsBody) {
-            let items = [];
-            try {
-                items = JSON.parse(trigger.dataset.items || '[]');
-            } catch (e) {
-                items = [];
-            }
-
-            itemsBody.innerHTML = items.length
-                ? items.map((item) => `
-                    <div class="flex items-center gap-3 px-4 py-3">
-                        <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-stone-100 text-stone-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-shirt preview-icon"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg>
-                        </span>
-                        <div class="min-w-0 flex-1">
-                            <p class="truncate font-medium text-stone-900">${escapeHtml(item.nama)}</p>
-                            <p class="text-stone-500">Harga jual ${formatRupiahFull(item.harga_jual)}</p>
-                        </div>
-                        <div class="shrink-0 text-right">
-                            <p class="font-medium text-stone-900">${formatRupiahFull(item.harga_beli)}</p>
-                            <p class="text-xs text-stone-400">Harga beli</p>
-                        </div>
-                    </div>
-                `).join('')
-                : `<p class="px-4 py-6 text-center text-stone-400">Tidak ada pakaian.</p>`;
+        let items = [];
+        try {
+            items = JSON.parse(trigger.dataset.items || '[]');
+        } catch (e) {
+            items = [];
         }
+
+        renderDetailItems(itemsBody, items);
 
         if (statusBadge && statusDot) {
             const statusKey = (trigger.dataset.status || '').toLowerCase();
-            const style = statusStyles[statusKey] || statusStyles.default;
+            const style = getStatusStyle(statusKey);
 
             statusBadge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' + style.badge;
             statusDot.className = 'h-1.5 w-1.5 rounded-full ' + style.dot;
