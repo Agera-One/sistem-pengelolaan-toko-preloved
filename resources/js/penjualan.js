@@ -1,27 +1,27 @@
 (function () {
     'use strict';
 
-    var form = document.getElementById('form-penjualan');
+    const form = document.getElementById('form-penjualan');
     if (!form || !window.MoneyInput) return;
 
-    var M = window.MoneyInput;
-    var tbody = document.getElementById('item-rows');
-    var template = document.getElementById('row-template');
-    var itemError = document.getElementById('item-error');
-    var btnSimpan = document.getElementById('btn-simpan');
-    var ongkirInput = document.getElementById('ongkir');
-    var ringkasanJumlah = document.getElementById('ringkasan-jumlah-barang');
-    var ringkasanSubtotal = document.getElementById('ringkasan-subtotal');
-    var ringkasanTotal = document.getElementById('ringkasan-total');
+    const M = window.MoneyInput;
+    const tbody = document.getElementById('item-rows');
+    const template = document.getElementById('row-template');
+    const itemError = document.getElementById('item-error');
+    const btnSimpan = document.getElementById('btn-simpan');
+    const ongkirInput = document.getElementById('ongkir');
+    const ringkasanJumlah = document.getElementById('ringkasan-jumlah-barang');
+    const ringkasanSubtotal = document.getElementById('ringkasan-subtotal');
+    const ringkasanTotal = document.getElementById('ringkasan-total');
 
-    var counter = 0;
+    let counter = 0;
 
     function field(row, name) {
         return row.querySelector('[data-field="' + name + '"]');
     }
 
     function rows() {
-        return Array.prototype.slice.call(tbody.querySelectorAll('[data-row]'));
+        return Array.from(tbody.querySelectorAll('[data-row]'));
     }
 
     function selectedOption(select) {
@@ -29,7 +29,7 @@
     }
 
     function fillDetail(row, opt) {
-        var d = opt && opt.value ? opt.dataset : null;
+        const d = opt && opt.value ? opt.dataset : null;
         field(row, 'kategori').value = d ? (d.kategori || '') : '';
         field(row, 'lingkar').value = d ? (d.lingkar || '') : '';
         field(row, 'panjang').value = d ? (d.panjang || '') : '';
@@ -39,10 +39,10 @@
     }
 
     function addRow() {
-        var html = template.innerHTML.replace(/__INDEX__/g, String(counter++));
-        var holder = document.createElement('tbody');
+        const html = template.innerHTML.replace(/__INDEX__/g, String(counter++));
+        const holder = document.createElement('tbody');
         holder.innerHTML = html.trim();
-        var row = holder.firstElementChild;
+        const row = holder.firstElementChild;
 
         tbody.appendChild(row);
         refreshOptions();
@@ -51,16 +51,16 @@
     }
 
     function refreshOptions() {
-        var chosen = {};
+        const chosen = {};
         rows().forEach(function (row) {
-            var v = field(row, 'pakaian').value;
+            const v = field(row, 'pakaian').value;
             if (v) chosen[v] = true;
         });
         rows().forEach(function (row) {
-            var select = field(row, 'pakaian');
+            const select = field(row, 'pakaian');
             Array.prototype.forEach.call(select.options, function (opt) {
                 if (!opt.value) return;
-                var taken = chosen[opt.value] && opt.value !== select.value;
+                const taken = chosen[opt.value] && opt.value !== select.value;
                 opt.disabled = taken;
                 opt.hidden = taken;
             });
@@ -68,15 +68,15 @@
     }
 
     function recalc() {
-        var subtotal = 0;
-        var jumlah = 0;
+        let subtotal = 0;
+        let jumlah = 0;
         rows().forEach(function (row) {
             if (field(row, 'pakaian').value) {
                 jumlah++;
                 subtotal += M.parse(field(row, 'harga-jual').value);
             }
         });
-        var ongkir = M.parse(ongkirInput ? ongkirInput.value : '');
+        const ongkir = M.parse(ongkirInput ? ongkirInput.value : '');
         if (ringkasanJumlah) ringkasanJumlah.textContent = String(jumlah);
         if (ringkasanSubtotal) ringkasanSubtotal.textContent = M.rupiah(subtotal);
         if (ringkasanTotal) ringkasanTotal.textContent = M.rupiah(subtotal + ongkir);
@@ -97,13 +97,13 @@
     }
 
     function setFieldError(name, message) {
-        var el = form.querySelector('[data-error-for="' + name + '"]');
-        var input = form.elements[name];
+        const el = form.querySelector('[data-error-for="' + name + '"]');
+        const input = form.elements[name];
         if (el) {
             el.textContent = message || '';
             el.classList.toggle('hidden', !message);
         }
-        var wrap = form.querySelector('[data-wrap-for="' + name + '"]');
+        const wrap = form.querySelector('[data-wrap-for="' + name + '"]');
         [input, wrap].forEach(function (target) {
             if (!target) return;
             if (message) {
@@ -114,25 +114,27 @@
         });
     }
 
-    ['tanggal', 'pelanggan_id', 'ongkir'].forEach(function (name) {
-        var input = form.elements[name];
-        if (!input) return;
-        ['input', 'change'].forEach(function (evt) {
-            input.addEventListener(evt, function () {
-                if (input.hasAttribute('aria-invalid')) setFieldError(name, '');
+    function setupFieldErrorListeners() {
+        ['tanggal', 'pelanggan_id', 'ongkir'].forEach(function (name) {
+            const input = form.elements[name];
+            if (!input) return;
+            ['input', 'change'].forEach(function (evt) {
+                input.addEventListener(evt, function () {
+                    if (input.hasAttribute('aria-invalid')) setFieldError(name, '');
+                });
             });
         });
-    });
+    }
 
-    tbody.addEventListener('change', function (e) {
-        var row = e.target.closest('[data-row]');
+    function handleTbodyChange(e) {
+        const row = e.target.closest('[data-row]');
         if (!row || e.target.getAttribute('data-field') !== 'pakaian') return;
 
-        var opt = selectedOption(e.target);
-        var has = opt && opt.value;
+        const opt = selectedOption(e.target);
+        const has = opt && opt.value;
 
         fillDetail(row, opt);
-        var hargaJual = field(row, 'harga-jual');
+        const hargaJual = field(row, 'harga-jual');
         hargaJual.value = has ? M.format(Number(opt.dataset.hargaJual)) : '';
         M.apply(hargaJual);
         setInvalid(e.target, false);
@@ -141,9 +143,9 @@
         setItemError('');
         refreshOptions();
         recalc();
-    });
+    }
 
-    tbody.addEventListener('input', function (e) {
+    function handleTbodyInput(e) {
         if (e.target.getAttribute('data-field') !== 'harga-jual') return;
 
         M.apply(e.target);
@@ -153,12 +155,12 @@
             setItemError('');
         }
         recalc();
-    });
+    }
 
-    tbody.addEventListener('click', function (e) {
-        var btn = e.target.closest('[data-remove]');
+    function handleTbodyClick(e) {
+        const btn = e.target.closest('[data-remove]');
         if (!btn) return;
-        var row = btn.closest('[data-row]');
+        const row = btn.closest('[data-row]');
 
         if (rows().length === 1) {
             field(row, 'pakaian').value = '';
@@ -170,41 +172,39 @@
         setItemError('');
         refreshOptions();
         recalc();
-    });
-
-    document.getElementById('btn-add-row').addEventListener('click', function () {
-        var row = addRow();
-        field(row, 'pakaian').focus();
-    });
-
-    if (ongkirInput) {
-        ongkirInput.addEventListener('input', function () {
-            M.apply(ongkirInput);
-            recalc();
-        });
     }
 
-    form.addEventListener('submit', function (e) {
-        var valid = true;
+    function handleAddRowClick() {
+        const row = addRow();
+        field(row, 'pakaian').focus();
+    }
 
-        var tanggal = form.elements['tanggal'];
-        var pelanggan = form.elements['pelanggan_id'];
-        var ongkir = form.elements['ongkir'];
+    function handleOngkirInput() {
+        M.apply(ongkirInput);
+        recalc();
+    }
+
+    function handleFormSubmit(e) {
+        let valid = true;
+
+        const tanggal = form.elements['tanggal'];
+        const pelanggan = form.elements['pelanggan_id'];
+        const ongkir = form.elements['ongkir'];
         setFieldError('tanggal', !tanggal.value ? 'Tanggal penjualan wajib diisi.' : '');
         setFieldError('pelanggan_id', !pelanggan.value ? 'Pelanggan wajib dipilih.' : '');
         setFieldError('ongkir', !ongkir.value.trim() ? 'Ongkir wajib diisi.' : '');
         if (!tanggal.value || !pelanggan.value || !ongkir.value.trim()) valid = false;
 
-        var message = '';
-        var list = rows();
+        let message = '';
+        const list = rows();
         if (!list.length) message = 'Tambahkan minimal satu pakaian.';
 
         list.forEach(function (row) {
-            var select = field(row, 'pakaian');
-            var harga = M.parse(field(row, 'harga-jual').value);
-            var hargaInput = field(row, 'harga-jual');
-            var badPakaian = !select.value;
-            var badHarga = !badPakaian && harga <= 0;
+            const select = field(row, 'pakaian');
+            const harga = M.parse(field(row, 'harga-jual').value);
+            const hargaInput = field(row, 'harga-jual');
+            const badPakaian = !select.value;
+            const badHarga = !badPakaian && harga <= 0;
 
             if (badPakaian) {
                 message = message || 'Pilih pakaian pada setiap baris, atau hapus baris yang kosong.';
@@ -222,20 +222,37 @@
 
         if (!valid) {
             e.preventDefault();
-            var firstError = form.querySelector('input[aria-invalid="true"], select[aria-invalid="true"]');
+            const firstError = form.querySelector('input[aria-invalid="true"], select[aria-invalid="true"]');
             if (firstError) firstError.focus();
             return;
         }
 
         btnSimpan.disabled = true;
-    });
+    }
 
-    rows().forEach(function (row) {
-        var idx = parseInt(row.getAttribute('data-index'), 10);
-        if (!isNaN(idx) && idx >= counter) counter = idx + 1;
-    });
-    if (!rows().length) addRow();
+    function initCounter() {
+        rows().forEach(function (row) {
+            const idx = parseInt(row.getAttribute('data-index'), 10);
+            if (!isNaN(idx) && idx >= counter) counter = idx + 1;
+        });
+        if (!rows().length) addRow();
+    }
 
+    setupFieldErrorListeners();
+
+    tbody.addEventListener('change', handleTbodyChange);
+    tbody.addEventListener('input', handleTbodyInput);
+    tbody.addEventListener('click', handleTbodyClick);
+
+    document.getElementById('btn-add-row').addEventListener('click', handleAddRowClick);
+
+    if (ongkirInput) {
+        ongkirInput.addEventListener('input', handleOngkirInput);
+    }
+
+    form.addEventListener('submit', handleFormSubmit);
+
+    initCounter();
     M.applyAll(form);
     refreshOptions();
     recalc();
