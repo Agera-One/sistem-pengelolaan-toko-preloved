@@ -43,6 +43,59 @@
         });
     }
 
+    function renderEmptyState() {
+        return `
+            <div class="flex flex-col items-center justify-center border-1.5 border-dashed border-stone-300 rounded-[12px] bg-white min-h-[260px] p-8">
+                <svg class="h-10 w-10 text-stone-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
+                <p class="text-[14px] font-bold text-stone-900">Belum ada penjualan dipilih</p>
+            </div>
+        `;
+    }
+
+    function renderEmptySummary() {
+        return `
+            <div class="flex justify-between">
+                <span class="text-[13px] text-stone-600">Pakaian dipilih</span>
+                <span id="count-selected" class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
+            </div>
+            <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
+        `;
+    }
+
+    function createItemRowHTML(item, index, isSelected) {
+        const alasan = item.alasan || '';
+        const isCheckedClass = isSelected ? 'bg-[#EDEEEA]' : 'bg-white';
+        const nominal = formatRupiah(nominalBaris(item));
+
+        return `
+            <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto rounded-[12px] border border-stone-300 px-3 py-4 mb-3 ${isCheckedClass} transition-colors item-row" data-index="${index}">
+                <div class="flex w-10 shrink-0 items-center justify-center">
+                    <input type="checkbox" class="item-checkbox accent-[#4A5A2A] h-[18px] w-[18px] rounded-[6px] cursor-pointer" data-index="${index}" ${isSelected ? 'checked' : ''}>
+                </div>
+                <div class="flex w-[260px] shrink-0 flex-col gap-0.5 min-w-0">
+                    <span class="text-[14px] font-semibold text-stone-900 truncate" title="${item.nama}">${item.nama}</span>
+                    <span class="text-[12px] font-normal text-stone-600 tabular-nums">${item.kode}</span>
+                </div>
+                <div class="flex w-[140px] shrink-0 flex-col justify-center pr-6 text-[14px] font-semibold text-stone-900 tabular-nums whitespace-nowrap text-right">
+                    ${nominal}
+                </div>
+                <div class="min-w-0 flex-1">
+                    <input type="text" name="detail_items[${index}][alasan]" data-index="${index}" value="${alasan}" placeholder="Masukkan alasan retur..." aria-label="Alasan retur untuk ${item.nama}"
+                           class="w-full min-w-0 rounded-[10px] border border-stone-500 bg-white px-3 h-[38px] text-[14px] text-stone-900 placeholder:text-stone-400 focus:border-brand focus:ring-4 focus:ring-brand/25 focus:outline-none">
+                    <input type="hidden" name="detail_items[${index}][detail_penjualan_id]" value="${item.id}">
+                </div>
+            </div>
+        `;
+    }
+
+    function nominalBaris(item) {
+        if (!item) return 0;
+        const raw = item.nominal_refund ?? item.harga ?? item.harga_jual ?? 0;
+        if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+        const num = Number(String(raw).replace(/[^\d-]/g, ''));
+        return Number.isFinite(num) ? num : 0;
+    }
+
     function initReturCreate() {
         const penjualanOptions = readJsonInput('penjualan-options');
         if (!penjualanOptions) return;
@@ -64,30 +117,7 @@
             return;
         }
 
-        const emptyTableHtml = `
-            <div class="flex flex-col items-center justify-center border-1.5 border-dashed border-stone-300 rounded-[12px] bg-white min-h-[260px] p-8">
-                <svg class="h-10 w-10 text-stone-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
-                <p class="text-[14px] font-bold text-stone-900">Belum ada penjualan dipilih</p>
-            </div>
-        `;
-
-        const emptySummaryHtml = `
-            <div class="flex justify-between">
-                <span class="text-[13px] text-stone-600">Pakaian dipilih</span>
-                <span id="count-selected" class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
-            </div>
-            <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
-        `;
-
         let selectedItems = new Set();
-
-        function nominalBaris(item) {
-            if (!item) return 0;
-            const raw = item.nominal_refund ?? item.harga ?? item.harga_jual ?? 0;
-            if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
-            const num = Number(String(raw).replace(/[^\d-]/g, ''));
-            return Number.isFinite(num) ? num : 0;
-        }
 
         function renderItems(penjualanId) {
             selectedItems.clear();
@@ -95,8 +125,8 @@
             const penjualan = penjualanOptions.find(p => p.id == penjualanId);
 
             if (!penjualan || !penjualan.items || penjualan.items.length === 0) {
-                container.innerHTML = emptyTableHtml;
-                ringkasanContainer.innerHTML = emptySummaryHtml;
+                container.innerHTML = renderEmptyState();
+                ringkasanContainer.innerHTML = renderEmptySummary();
                 totalEl.textContent = formatRupiah(0);
                 updateIndeterminateState();
                 return;
@@ -105,27 +135,7 @@
             let html = '';
             penjualan.items.forEach((item, index) => {
                 const isSelected = selectedItems.has(index);
-                const alasan = item.alasan || '';
-                const isCheckedClass = isSelected ? 'bg-[#EDEEEA]' : 'bg-white';
-                html += `
-                    <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto rounded-[12px] border border-stone-300 px-3 py-4 mb-3 ${isCheckedClass} transition-colors item-row" data-index="${index}">
-                        <div class="flex w-10 shrink-0 items-center justify-center">
-                            <input type="checkbox" class="item-checkbox accent-[#4A5A2A] h-[18px] w-[18px] rounded-[6px] cursor-pointer" data-index="${index}" ${isSelected ? 'checked' : ''}>
-                        </div>
-                        <div class="flex w-[260px] shrink-0 flex-col gap-0.5 min-w-0">
-                            <span class="text-[14px] font-semibold text-stone-900 truncate" title="${item.nama}">${item.nama}</span>
-                            <span class="text-[12px] font-normal text-stone-600 tabular-nums">${item.kode}</span>
-                        </div>
-                        <div class="flex w-[140px] shrink-0 flex-col justify-center pr-6 text-[14px] font-semibold text-stone-900 tabular-nums whitespace-nowrap text-right">
-                            ${formatRupiah(nominalBaris(item))}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <input type="text" name="detail_items[${index}][alasan]" data-index="${index}" value="${alasan}" placeholder="Masukkan alasan retur..." aria-label="Alasan retur untuk ${item.nama}"
-                                   class="w-full min-w-0 rounded-[10px] border border-stone-500 bg-white px-3 h-[38px] text-[14px] text-stone-900 placeholder:text-stone-400 focus:border-brand focus:ring-4 focus:ring-brand/25 focus:outline-none">
-                            <input type="hidden" name="detail_items[${index}][detail_penjualan_id]" value="${item.id}">
-                        </div>
-                    </div>
-                `;
+                html += createItemRowHTML(item, index, isSelected);
             });
 
             container.innerHTML = html;
@@ -153,7 +163,7 @@
             }, 0);
 
             if (selectedItems.size === 0) {
-                ringkasanContainer.innerHTML = emptySummaryHtml;
+                ringkasanContainer.innerHTML = renderEmptySummary();
                 totalEl.textContent = formatRupiah(0);
             } else {
                 let itemsHtml = '';
@@ -170,8 +180,14 @@
                 totalEl.textContent = formatRupiah(totalRefund);
             }
 
+            updateSelectionStyles(container);
+            updateIndeterminateState();
+        }
+
+        function updateSelectionStyles(container) {
             document.querySelectorAll('.item-checkbox').forEach((checkbox) => {
                 const row = checkbox.closest('.item-row');
+                if (!row) return;
                 if (checkbox.checked) {
                     row.classList.add('bg-[#EDEEEA]');
                     row.classList.remove('bg-white');
@@ -180,8 +196,6 @@
                     row.classList.add('bg-white');
                 }
             });
-
-            updateIndeterminateState();
         }
 
         function updateIndeterminateState() {
