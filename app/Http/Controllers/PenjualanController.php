@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\PenjualanRequest;
 use App\Models\Penjualan;
 use App\Services\PenjualanService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
@@ -29,21 +30,35 @@ class PenjualanController extends Controller
 
     public function store(PenjualanRequest $request)
     {
-        $this->penjualanService->store($request->validated(), auth()->id());
+        try {
+            $this->penjualanService->store($request->validated(), auth()->id());
 
-        return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di tambahkan');
+            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di tambahkan');
+        } catch (ValidationException $e) {
+            return redirect()->route('penjualan.create')
+                ->withErrors($e->errors())
+                ->withInput();
+        }
     }
 
     public function edit(Penjualan $penjualan)
     {
-        return view('pages.penjualan.edit', $this->penjualanService->edit($penjualan));
+        try {
+            return view('pages.penjualan.edit', $this->penjualanService->edit($penjualan));
+        } catch (ValidationException $e) {
+            return $this->redirectWithErrors($e);
+        }
     }
 
     public function update(PenjualanRequest $request, Penjualan $penjualan)
     {
-        $this->penjualanService->update($penjualan, $request->validated());
+        try {
+            $this->penjualanService->update($penjualan, $request->validated());
 
-        return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di perbarui');
+            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di perbarui');
+        } catch (ValidationException $e) {
+            return $this->redirectWithErrors($e);
+        }
     }
 
     public function destroy(Penjualan $penjualan)
@@ -53,7 +68,14 @@ class PenjualanController extends Controller
 
             return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di hapus');
         } catch (ValidationException $e) {
-            return redirect()->route('penjualan.index')->withErrors($e->errors());
+            return $this->redirectWithErrors($e);
         }
+    }
+
+    private function redirectWithErrors(ValidationException $e): RedirectResponse
+    {
+        return redirect()->route('penjualan.index')
+            ->withErrors($e->errors())
+            ->with('error', collect($e->errors())->flatten()->first());
     }
 }
