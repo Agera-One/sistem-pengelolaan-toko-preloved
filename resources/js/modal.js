@@ -2,7 +2,7 @@
     'use strict';
 
     document.addEventListener('submit', function (e) {
-        var message = e.target.dataset ? e.target.dataset.confirm : null;
+        const message = e.target.dataset ? e.target.dataset.confirm : null;
 
         if (message && !window.confirm(message)) {
             e.preventDefault();
@@ -10,12 +10,12 @@
     });
 
     document.addEventListener('keydown', function (e) {
-        var input = e.target;
+        const input = e.target;
 
         if (input.tagName === 'INPUT' && input.type === 'number') {
             if (e.ctrlKey || e.metaKey) return;
 
-            var allowedKeys = ['Backspace', 'Tab', 'Enter', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
+            const allowedKeys = ['Backspace', 'Tab', 'Enter', 'Delete', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
             if (allowedKeys.includes(e.key)) return;
 
             if (!/^[0-9]$/.test(e.key)) {
@@ -25,7 +25,7 @@
     });
 
     document.addEventListener('input', function (e) {
-        var input = e.target;
+        const input = e.target;
 
         if (input.tagName === 'INPUT' && input.type === 'number') {
             if (input.value && !/^\d*$/.test(input.value)) {
@@ -34,7 +34,7 @@
         }
     });
 
-    var ruleTests = {
+    const ruleTests = {
         required: function (value) {
             return value.trim() !== '';
         },
@@ -61,17 +61,17 @@
         },
         gt: function (value, targetName, field) {
             if (value.trim() === '') return true;
-            var form = field ? field.form : null;
+            const form = field ? field.form : null;
             if (!form) return true;
 
-            var targetField = form.querySelector('[name="' + targetName + '"]');
+            const targetField = form.querySelector('[name="' + targetName + '"]');
             if (!targetField || targetField.value.trim() === '') return true;
 
             return Number(value) > Number(targetField.value);
         }
     };
 
-    var ruleMessages = {
+    const ruleMessages = {
         required: function (label) {
             return label + ' wajib diisi.';
         },
@@ -94,10 +94,10 @@
             return label + ' maksimal ' + n + ' karakter.';
         },
         gt: function (label, targetName, field) {
-            var form = field ? field.form : null;
-            var targetLabel = targetName;
+            const form = field ? field.form : null;
+            let targetLabel = targetName;
             if (form) {
-                var targetField = form.querySelector('[name="' + targetName + '"]');
+                const targetField = form.querySelector('[name="' + targetName + '"]');
                 if (targetField && targetField.dataset.label) {
                     targetLabel = targetField.dataset.label;
                 }
@@ -107,7 +107,7 @@
     };
 
     function setFieldError(field, message) {
-        var errorEl = document.getElementById('err-' + field.id);
+        const errorEl = document.getElementById('err-' + field.id);
 
         if (message) {
             field.setAttribute('aria-invalid', 'true');
@@ -122,14 +122,14 @@
     }
 
     function validateField(field) {
-        var rules = (field.dataset.rules || '').split('|').filter(Boolean);
-        var label = field.dataset.label || field.name;
-        var message = '';
+        const rules = (field.dataset.rules || '').split('|').filter(Boolean);
+        const label = field.dataset.label || field.name;
+        let message = '';
 
-        for (var i = 0; i < rules.length; i++) {
-            var parts = rules[i].split(':');
-            var name = parts[0];
-            var param = parts[1];
+        for (let i = 0; i < rules.length; i++) {
+            const parts = rules[i].split(':');
+            const name = parts[0];
+            const param = parts[1];
 
             if (ruleTests[name] && !ruleTests[name](field.value, param, field)) {
                 message = ruleMessages[name](label, param, field);
@@ -142,7 +142,7 @@
     }
 
     function validateForm(form) {
-        var firstInvalid = null;
+        let firstInvalid = null;
 
         form.querySelectorAll('[data-rules]').forEach(function (field) {
             if (!validateField(field) && !firstInvalid) {
@@ -173,11 +173,10 @@
         });
     });
 
-    var detailSizeFields = { lingkar: true, panjang: true };
-    var detailPriceFields = { hargaBeli: true, hargaJual: true };
+    const detailPriceFields = { hargaBeli: true, hargaJual: true };
 
     function formatRupiah(value) {
-        var number = Number(value);
+        const number = Number(value);
 
         if (value === '' || value === null || isNaN(number)) {
             return '-';
@@ -186,21 +185,21 @@
         return 'Rp' + number.toLocaleString('id-ID');
     }
 
-    document.querySelectorAll('[data-detail-open]').forEach(function (btn) {
+    function setupDetailOpen(btn) {
         btn.addEventListener('click', function () {
-            var dialog = document.getElementById(btn.dataset.detailOpen);
+            const dialog = document.getElementById(btn.dataset.detailOpen);
 
             dialog.querySelectorAll('[data-detail]').forEach(function (el) {
-                var key = el.dataset.detail;
-                var camelKey = key.replace(/_([a-z])/g, function (m, c) { return c.toUpperCase(); });
-                var rawValue = (btn.dataset[camelKey] || '').trim();
+                const key = el.dataset.detail;
+                const camelKey = key.replace(/_([a-z])/g, function (m, c) { return c.toUpperCase(); });
+                const rawValue = (btn.dataset[camelKey] || '').trim();
 
                 if (detailPriceFields[camelKey]) {
                     el.textContent = formatRupiah(rawValue);
                     return;
                 }
 
-                var value = rawValue;
+                let value = rawValue;
                 if (value !== '' && (key === 'lingkar' || key === 'panjang')) {
                     value += ' cm';
                 }
@@ -208,14 +207,14 @@
                 el.textContent = value !== '' ? value : '-';
             });
 
-            var initialEl = dialog.querySelector('[data-detail-initial]');
+            const initialEl = dialog.querySelector('[data-detail-initial]');
             if (initialEl) {
-                var nama = (btn.dataset.nama || '').trim();
+                const nama = (btn.dataset.nama || '').trim();
                 initialEl.textContent = nama ? nama.charAt(0).toUpperCase() : '?';
             }
 
-            var badge = dialog.querySelector('[data-detail-status-badge]');
-            var dot = dialog.querySelector('[data-detail-status-dot]');
+            const badge = dialog.querySelector('[data-detail-status-badge]');
+            const dot = dialog.querySelector('[data-detail-status-dot]');
 
             if (badge && dot && btn.dataset.statusBadge) {
                 badge.className = 'mt-2 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ' + btn.dataset.statusBadge;
@@ -224,12 +223,12 @@
 
             openModal(dialog);
         });
-    });
+    }
 
-    document.querySelectorAll('[data-edit-open]').forEach(function (btn) {
+    function setupEditOpen(btn) {
         btn.addEventListener('click', function () {
-            var dialog = document.getElementById(btn.dataset.editOpen);
-            var form = dialog.querySelector('form');
+            const dialog = document.getElementById(btn.dataset.editOpen);
+            const form = dialog.querySelector('form');
 
             form.setAttribute('action', btn.dataset.action);
 
@@ -239,54 +238,64 @@
 
             openModal(dialog);
         });
-    });
+    }
 
-    document.querySelectorAll('dialog').forEach(function (dialog) {
-        var form = dialog.querySelector('form');
+    function initDialogs() {
+        document.querySelectorAll('[data-detail-open]').forEach(setupDetailOpen);
+        document.querySelectorAll('[data-edit-open]').forEach(setupEditOpen);
 
-        dialog.querySelectorAll('[data-modal-close]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                dialog.close();
+        document.querySelectorAll('dialog').forEach(function (dialog) {
+            const form = dialog.querySelector('form');
+
+            dialog.querySelectorAll('[data-modal-close]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    dialog.close();
+                });
             });
-        });
 
-        dialog.addEventListener('click', function (e) {
-            if (e.target === dialog) dialog.close();
-        });
+            dialog.addEventListener('click', function (e) {
+                if (e.target === dialog) dialog.close();
+            });
 
-        dialog.addEventListener('close', function () {
-            document.body.classList.remove('overflow-hidden');
+            dialog.addEventListener('close', function () {
+                document.body.classList.remove('overflow-hidden');
+
+                if (!form) return;
+
+                form.reset();
+                clearErrors(form);
+                setLockedFields(dialog, false);
+
+                const submit = form.querySelector('[type="submit"]');
+                if (submit) submit.disabled = false;
+            });
 
             if (!form) return;
 
-            form.reset();
-            clearErrors(form);
-            setLockedFields(dialog, false);
+            form.querySelectorAll('[data-rules]').forEach(function (field) {
+                field.addEventListener('change', function () {
+                    validateField(field);
+                });
 
-            var submit = form.querySelector('[type="submit"]');
-            if (submit) submit.disabled = false;
-        });
-
-        if (!form) return;
-
-        form.querySelectorAll('[data-rules]').forEach(function (field) {
-            field.addEventListener('change', function () {
-                validateField(field);
+                field.addEventListener('input', function () {
+                    if (field.hasAttribute('aria-invalid')) validateField(field);
+                });
             });
 
-            field.addEventListener('input', function () {
-                if (field.hasAttribute('aria-invalid')) validateField(field);
+            form.addEventListener('submit', function (e) {
+                if (!validateForm(form)) {
+                    e.preventDefault();
+                    return;
+                }
+
+                const submit = form.querySelector('[type="submit"]');
+                if (submit) submit.disabled = true;
             });
         });
+    }
 
-        form.addEventListener('submit', function (e) {
-            if (!validateForm(form)) {
-                e.preventDefault();
-                return;
-            }
+    function setLockedFields(dialog, locked) {
+    }
 
-            var submit = form.querySelector('[type="submit"]');
-            if (submit) submit.disabled = true;
-        });
-    });
+    initDialogs();
 })();
