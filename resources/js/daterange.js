@@ -21,27 +21,57 @@
         return a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
     }
 
+    function getCellClassName(cellDate, rangeStart, rangeEnd, today) {
+        let cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full transition text-stone-700 hover:bg-stone-100';
+
+        const inRange = rangeStart && rangeEnd && cellDate > rangeStart && cellDate < rangeEnd;
+        const isStart = sameDay(cellDate, rangeStart);
+        const isEnd = sameDay(cellDate, rangeEnd);
+
+        if (isStart || isEnd) {
+            cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full bg-stone-900 text-white font-medium';
+        } else if (inRange) {
+            cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full bg-brand/10 text-brand';
+        } else if (sameDay(cellDate, today)) {
+            cls += ' ring-1 ring-inset ring-stone-300';
+        }
+
+        return cls;
+    }
+
+    function createCalendarCell(cellDate, rangeStart, rangeEnd, today, onDayClick) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.textContent = cellDate.getDate();
+        cell.className = getCellClassName(cellDate, rangeStart, rangeEnd, today);
+        cell.addEventListener('click', (e) => {
+            e.stopPropagation();
+            onDayClick(cellDate);
+        });
+        return cell;
+    }
+
     function initDateRangePicker(wrapper) {
-        const btn       = wrapper.querySelector('[data-role="btn"]');
-        const label     = wrapper.querySelector('[data-role="label"]');
-        const panel     = wrapper.querySelector('[data-role="panel"]');
-        const startIn   = wrapper.querySelector('[data-role="input-start"]');
-        const endIn     = wrapper.querySelector('[data-role="input-end"]');
+        const btn = wrapper.querySelector('[data-role="btn"]');
+        const label = wrapper.querySelector('[data-role="label"]');
+        const panel = wrapper.querySelector('[data-role="panel"]');
+        const startIn = wrapper.querySelector('[data-role="input-start"]');
+        const endIn = wrapper.querySelector('[data-role="input-end"]');
         const startDisp = wrapper.querySelector('[data-role="display-start"]');
-        const endDisp   = wrapper.querySelector('[data-role="display-end"]');
-        const monthLbl  = wrapper.querySelector('[data-role="month-label"]');
-        const daysGrid  = wrapper.querySelector('[data-role="days"]');
-        const prevBtn   = wrapper.querySelector('[data-role="prev"]');
-        const nextBtn   = wrapper.querySelector('[data-role="next"]');
-        const applyBtn  = wrapper.querySelector('[data-role="apply"]');
+        const endDisp = wrapper.querySelector('[data-role="display-end"]');
+        const monthLbl = wrapper.querySelector('[data-role="month-label"]');
+        const daysGrid = wrapper.querySelector('[data-role="days"]');
+        const prevBtn = wrapper.querySelector('[data-role="prev"]');
+        const nextBtn = wrapper.querySelector('[data-role="next"]');
+        const applyBtn = wrapper.querySelector('[data-role="apply"]');
         const cancelBtn = wrapper.querySelector('[data-role="cancel"]');
-        const form      = wrapper.closest('form');
+        const form = wrapper.closest('form');
 
         if (!btn || !panel || !startIn || !endIn || !daysGrid) return;
 
         let rangeStart = parseKey(startIn.value);
-        let rangeEnd   = parseKey(endIn.value);
-        let viewDate   = rangeStart ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1) : new Date();
+        let rangeEnd = parseKey(endIn.value);
+        let viewDate = rangeStart ? new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1) : new Date();
         viewDate.setDate(1);
 
         function updateStaticLabel() {
@@ -71,37 +101,18 @@
             const daysInMonth = new Date(viewDate.getFullYear(), viewDate.getMonth() + 1, 0).getDate();
             const today = new Date();
 
+            const fragment = document.createDocumentFragment();
+
             for (let i = 0; i < startOffset; i++) {
-                daysGrid.appendChild(document.createElement('span'));
+                fragment.appendChild(document.createElement('span'));
             }
 
             for (let d = 1; d <= daysInMonth; d++) {
                 const cellDate = new Date(viewDate.getFullYear(), viewDate.getMonth(), d);
-                const cell = document.createElement('button');
-                cell.type = 'button';
-                cell.textContent = d;
-
-                let cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full transition text-stone-700 hover:bg-stone-100';
-
-                const inRange = rangeStart && rangeEnd && cellDate > rangeStart && cellDate < rangeEnd;
-                const isStart = sameDay(cellDate, rangeStart);
-                const isEnd = sameDay(cellDate, rangeEnd);
-
-                if (isStart || isEnd) {
-                    cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full bg-stone-900 text-white font-medium';
-                } else if (inRange) {
-                    cls = 'h-8 w-8 mx-auto flex items-center justify-center rounded-full bg-brand/10 text-brand';
-                } else if (sameDay(cellDate, today)) {
-                    cls += ' ring-1 ring-inset ring-stone-300';
-                }
-
-                cell.className = cls;
-                cell.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    onDayClick(cellDate);
-                });
-                daysGrid.appendChild(cell);
+                fragment.appendChild(createCalendarCell(cellDate, rangeStart, rangeEnd, today, onDayClick));
             }
+
+            daysGrid.appendChild(fragment);
         }
 
         function onDayClick(date) {
