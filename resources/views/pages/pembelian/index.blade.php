@@ -239,3 +239,7 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/daterange.js')
+@endpush

@@ -214,3 +214,7 @@
         </form>
     </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/penjualan.js')
+@endpush

@@ -387,6 +387,13 @@
     </div>
 @endsection
 
+@push('styles')
+    @vite('resources/css/pembayaran.css')
+@endpush
+
 @push('scripts')
-    @vite('resources/js/pembayaran.js')
+    @vite([
+        'resources/js/daterange.js',
+        'resources/js/pembayaran.js',
+    ])
 @endpush
