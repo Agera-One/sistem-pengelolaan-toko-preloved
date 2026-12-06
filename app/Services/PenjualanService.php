@@ -33,6 +33,18 @@ class PenjualanService
         ];
     }
 
+    public function show(Penjualan $penjualan): array
+    {
+        $sudahBayar = $penjualan->status->value === 'sudah bayar';
+        $pembayaran = $sudahBayar ? $penjualan->pembayaran : null;
+
+        return [
+            'penjualan'  => $penjualan,
+            'sudahBayar' => $sudahBayar,
+            'pembayaran' => $pembayaran,
+        ];
+    }
+
     public function create(): array
     {
         $pakaian = Pakaian::where('status', PakaianStatus::TERSEDIA)
