@@ -6,8 +6,8 @@
     <div>
         <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
-                <a href="{{ route('pembelian.index') }}"
-                aria-label="Kembali ke daftar pembelian"
+                <a href="{{ route('penjualan.index') }}"
+                aria-label="Kembali ke daftar penjualan"
                 class="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-700 shadow-sm transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m15 18-6-6 6-6" />
