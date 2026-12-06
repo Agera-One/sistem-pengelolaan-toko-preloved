@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Traits\Filterable;
 use App\Traits\Searchable;
 use App\Traits\HasDateRange;
@@ -39,6 +40,11 @@ class Penjualan extends Model
     public function pelanggan(): BelongsTo
     {
         return $this->belongsTo(Pelanggan::class, 'pelanggan_id');
+    }
+
+    public function pembayaran(): HasOne
+    {
+        return $this->hasOne(PembayaranPenjualan::class, 'penjualan_id');
     }
 
     public function detailPenjualan(): HasMany
