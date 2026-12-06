@@ -18,7 +18,7 @@ class PenjualanController extends Controller
 
     public function show(Penjualan $penjualan)
     {
-        return view('pages.penjualan.detail', compact('penjualan'));
+        return view('pages.penjualan.detail', $this->penjualanService->show($penjualan));
     }
 
     public function create()
