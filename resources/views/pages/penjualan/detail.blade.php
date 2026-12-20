@@ -189,43 +189,11 @@
                                 </svg>
                             </span>
                             <div>
-                                <p class="text-xs text-stone-500">Kabupaten/Kota</p>
-                                <p class="text-sm font-semibold text-stone-900">{{ $penjualan->pelanggan->kabupaten_kota }}</p>
+                                <p class="text-xs text-stone-500">Alamat</p>
+                                <p class="text-sm font-semibold text-stone-900">{{ $penjualan->pelanggan->alamat }}</p>
                             </div>
                         </div>
                     </div>
-                </section>
-
-                {{-- Alamat Pengiriman --}}
-                <section class="rounded-xl border border-stone-300 bg-white p-4" aria-labelledby="judul-alamat">
-                    <h2 id="judul-alamat" class="font-semibold text-stone-900">Alamat Pengiriman</h2>
-
-                    <dl class="mt-4 space-y-3 border-t border-stone-200 pt-4 text-sm">
-                        <div class="flex items-start justify-between gap-4">
-                            <dt class="shrink-0 text-stone-500">Alamat</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->alamat }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-4 border-t border-stone-200 pt-3">
-                            <dt class="shrink-0 text-stone-500">Kelurahan</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->kelurahan }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-4 border-t border-stone-200 pt-3">
-                            <dt class="shrink-0 text-stone-500">Kecamatan</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->kecamatan }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-4 border-t border-stone-200 pt-3">
-                            <dt class="shrink-0 text-stone-500">Kota/Kabupaten</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->kabupaten_kota }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-4 border-t border-stone-200 pt-3">
-                            <dt class="shrink-0 text-stone-500">Provinsi</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->provinsi }}</dd>
-                        </div>
-                        <div class="flex items-start justify-between gap-4 border-t border-stone-200 pt-3">
-                            <dt class="shrink-0 text-stone-500">Kode Pos</dt>
-                            <dd class="text-right font-semibold text-stone-900">{{ $penjualan->pelanggan->kode_pos }}</dd>
-                        </div>
-                    </dl>
                 </section>
 
                 {{-- Ringkasan Penjualan --}}
