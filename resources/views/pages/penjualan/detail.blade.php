@@ -59,62 +59,6 @@
             </div>
         @endif
 
-        <div class="mt-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-                <div class="mt-1 flex flex-wrap items-center gap-3">
-                    <h1 class="text-2xl font-semibold text-stone-900">{{ $penjualan->kode }}</h1>
-                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {{ $penjualan->status->badgeColor() }}">
-                        <span class="h-1.5 w-1.5 rounded-full {{ $penjualan->status->dotColor() }}"></span>
-                        {{ $penjualan->status->label() }}
-                    </span>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-stone-500">
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
-                        </svg>
-                        {{ $penjualan->tanggal->translatedFormat('d F Y') }}
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users preview-icon">
-                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                            <path d="M16 3.128a4 4 0 0 1 0 7.744"/>
-                            <path d="M22 21v-2a4 4 0 0 0-3-3.87"/>
-                            <circle cx="9" cy="7" r="4"/>
-                        </svg>
-                        {{ $penjualan->pelanggan->nama }}
-                    </span>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2.5 print:hidden">
-                <button type="button" onclick="window.print()"
-                        class="inline-flex h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium text-stone-900 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" />
-                    </svg>
-                    Cetak Nota
-                </button>
-
-                <a href="" class="inline-flex h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium text-stone-900 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" />
-                    </svg>
-                    Download
-                </a>
-
-                @if ($penjualan->status->value === 'belum bayar')
-                    <a href="{{ route('penjualan.edit', $penjualan) }}"
-                       class="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-4 font-medium text-white transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                        </svg>
-                        Edit
-                    </a>
-                @endif
-            </div>
-        </div>
-
         <div class="mt-6 grid items-start gap-5 lg:grid-cols-3">
             <div class="space-y-5 lg:col-span-2">
                 <section class="rounded-xl border border-stone-300 bg-white p-4" aria-labelledby="judul-pakaian">
