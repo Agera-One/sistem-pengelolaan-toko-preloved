@@ -4,7 +4,7 @@
 
 <div class="flex justify-end">
     <section aria-labelledby="judul-ringkasan-biaya" class="w-full rounded-xl border border-stone-300 bg-white p-4 sm:max-w-sm">
-        <h2 id="judul-ringkasan-biaya" class="font-semibold text-stone-900">Ringkasan Biaya</h2>
+        <h2 id="judul-ringkasan-biaya" class="font-semibold text-stone-900">Ringkasan Penjualan</h2>
 
         <dl class="mt-4 text-base">
             <div class="flex items-baseline justify-between gap-4">
