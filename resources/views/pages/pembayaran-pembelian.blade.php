@@ -141,7 +141,7 @@
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-3.5 text-stone-700">
-                                    {{ $p->metode_pembayaran->label() }}
+                                    <x-metode-pembayaran-badge :metode="$p->metode_pembayaran" />
                                 </td>
 
                                 <td class="px-4 py-3.5 text-center">
