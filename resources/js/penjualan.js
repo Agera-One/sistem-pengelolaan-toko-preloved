@@ -10,6 +10,9 @@
     var itemError = document.getElementById('item-error');
     var btnSimpan = document.getElementById('btn-simpan');
     var ongkirInput = document.getElementById('ongkir');
+    var ringkasanJumlah = document.getElementById('ringkasan-jumlah-barang');
+    var ringkasanSubtotal = document.getElementById('ringkasan-subtotal');
+    var ringkasanTotal = document.getElementById('ringkasan-total');
 
     var counter = 0;
 
@@ -66,13 +69,17 @@
 
     function recalc() {
         var subtotal = 0;
+        var jumlah = 0;
         rows().forEach(function (row) {
-            if (field(row, 'pakaian').value) subtotal += M.parse(field(row, 'harga-jual').value);
+            if (field(row, 'pakaian').value) {
+                jumlah++;
+                subtotal += M.parse(field(row, 'harga-jual').value);
+            }
         });
-        var ongkir = M.parse(ongkirInput.value);
-        document.getElementById('sum-subtotal').textContent = M.rupiah(subtotal);
-        document.getElementById('sum-ongkir').textContent = M.rupiah(ongkir);
-        document.getElementById('sum-total').textContent = M.rupiah(subtotal + ongkir);
+        var ongkir = M.parse(ongkirInput ? ongkirInput.value : '');
+        if (ringkasanJumlah) ringkasanJumlah.textContent = String(jumlah);
+        if (ringkasanSubtotal) ringkasanSubtotal.textContent = M.rupiah(subtotal);
+        if (ringkasanTotal) ringkasanTotal.textContent = M.rupiah(subtotal + ongkir);
     }
 
     function setItemError(message) {
@@ -125,7 +132,9 @@
         var has = opt && opt.value;
 
         fillDetail(row, opt);
-        field(row, 'harga-jual').value = has ? M.format(Number(opt.dataset.hargaJual)) : '';
+        var hargaJual = field(row, 'harga-jual');
+        hargaJual.value = has ? M.format(Number(opt.dataset.hargaJual)) : '';
+        M.apply(hargaJual);
         setInvalid(e.target, false);
         setInvalid(field(row, 'harga-jual'), false);
         setInvalid(field(row, 'harga-jual').parentElement, false);
@@ -137,6 +146,7 @@
     tbody.addEventListener('input', function (e) {
         if (e.target.getAttribute('data-field') !== 'harga-jual') return;
 
+        M.apply(e.target);
         if (e.target.hasAttribute('aria-invalid')) {
             setInvalid(e.target, false);
             setInvalid(e.target.parentElement, false);
@@ -167,7 +177,12 @@
         field(row, 'pakaian').focus();
     });
 
-    ongkirInput.addEventListener('input', recalc);
+    if (ongkirInput) {
+        ongkirInput.addEventListener('input', function () {
+            M.apply(ongkirInput);
+            recalc();
+        });
+    }
 
     form.addEventListener('submit', function (e) {
         var valid = true;
