@@ -285,7 +285,8 @@ Seluruh halaman berikut memetakan tepat 9 User Story (`US-01` s.d. `US-09`) tanp
 2. **Tambah & Edit Pembelian (`create.blade.php`, `edit.blade.php`):**
    - Tombol kembali (`←`) + Judul + Breadcrumb. (Edit: tampilkan banner kuning jika ada pakaian sudah terjual; transaksi `Sudah Bayar` ditolak di server dan tidak bisa dibuka).
    - *Kartu 1 — Informasi Pembelian:* Grid 3 kolom (`Kode Pembelian` readonly, `Tanggal Pembelian`, `Nama Supplier`).
-   - *Kartu 2 — Daftar Pakaian:* Header menampilkan live `Total Harga Beli: Rp...` di kanan. Tabel input multi-baris (`Nama Pakaian`, `Kategori`, `Lingkar (cm)`, `Panjang (cm)`, `Harga Beli`, `Harga Jual`, `Aksi` hapus baris), mendukung pindah sel dengan `Enter`. Footer kartu: tombol dashed `Tambah Baris` di kiri, tombol `Batal` dan `Simpan` di kanan.
+   - *Kartu 2 — Daftar Pakaian:* Header menampilkan tombol `+ Tambah Baris` (putih, border halus, `min-h-11`) di kanan. Tabel input multi-baris (`Nama Pakaian`, `Kategori`, `Lingkar (cm)`, `Panjang (cm)`, `Harga Beli`, `Harga Jual`, `Aksi` hapus baris), mendukung pindah sel dengan `Enter`; pesan `#items-error` tampil di bawah tabel bila validasi gagal.
+   - *Ringkasan Biaya (`components/ringkasan-biaya-pembelian.blade.php`):* Kartu putih `rounded-xl` rata kanan (`w-full sm:max-w-sm`) di bawah Daftar Pakaian berisi judul `Ringkasan Biaya`, baris `Subtotal`, garis pemisah, dan baris `Total` dengan nominal besar berwarna `brand` (`text-2xl sm:text-3xl font-bold tabular-nums`). Nilai `#ringkasan-subtotal` dan `#ringkasan-total` mengikuti jumlah `Harga Beli` secara live. Di bawahnya garis pemisah penuh dan tombol `Batal` + `Simpan` rata kanan.
 3. **Detail Pembelian (`detail.blade.php`):**
    - Tombol kembali + Judul + Breadcrumb -> Grid 2 kolom desktop (`2fr : 1fr`):
      - *Kolom kiri:* Kartu `Daftar Pakaian` berisi jumlah barang + daftar item bergaya baris (ikon baju, kode `PAK`, nama, chip `Lingkar` & `Panjang`, harga beli).
