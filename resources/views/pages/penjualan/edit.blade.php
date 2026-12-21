@@ -4,7 +4,7 @@
 
 @section('content')
     <div>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
                 <a href="{{ route('penjualan.index') }}"
                 aria-label="Kembali ke daftar penjualan"
