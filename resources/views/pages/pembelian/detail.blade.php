@@ -197,10 +197,7 @@
                             <div class="flex items-center justify-between border-t border-stone-200 pt-3">
                                 <dt class="text-stone-500">Metode Pembayaran</dt>
                                 <dd>
-                                    <span class="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-800">
-                                        {{ $pembayaran->metode_pembayaran->logo() }}
-                                        {{ $pembayaran->metode_pembayaran->label() }}
-                                    </span>
+                                    <x-metode-pembayaran-badge :metode="$pembayaran->metode_pembayaran" />
                                 </dd>
                             </div>
                         </dl>
