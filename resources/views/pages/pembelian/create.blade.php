@@ -266,7 +266,7 @@
 
             <x-ringkasan-biaya-pembelian :subtotal="$ringkasanSubtotal" />
 
-            <div class="flex justify-end gap-2 border-t border-stone-300 pt-4">
+            <div class="flex justify-end gap-2">
                 <a href="{{ route('pembelian.index') }}"
                    class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                     Batal
