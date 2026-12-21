@@ -327,12 +327,25 @@
                         </div>
 
                         <div>
-                            <span class="mb-1.5 block font-medium text-stone-700">Metode Pembayaran <span class="text-red-600">*</span></label>
-                            <div data-wrap-for="metode_pembayaran" class="grid grid-cols-2 gap-2">
+                            <div class="mb-2 flex items-center justify-between gap-3">
+                                <span class="font-medium text-stone-700">Metode Pembayaran <span class="text-red-600">*</span></span>
+                                <span class="text-xs text-stone-500">Pilih satu</span>
+                            </div>
+                            <div data-wrap-for="metode_pembayaran" class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 @foreach ($metode as $m)
-                                    <label class="cursor-pointer">
+                                    <label class="group cursor-pointer">
                                         <input type="radio" name="metode_pembayaran" value="{{ $m->value }}" class="peer sr-only">
-                                        <span class="block rounded-lg border border-stone-300 px-2 py-2.5 text-center text-sm text-stone-700 peer-checked:border-brand peer-checked:bg-brand/10 peer-checked:font-semibold peer-checked:text-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand/25">{{ $m->label() }}</span>
+                                        <div class="flex items-center justify-start gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-left text-stone-700 transition-all hover:border-stone-300 hover:bg-stone-50 peer-checked:border-brand peer-checked:bg-[#F2F5EB] peer-checked:text-stone-900 peer-checked:ring-2 peer-checked:ring-brand/15 peer-checked:hover:border-brand peer-checked:hover:bg-[#F2F5EB] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand/50">
+                                            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EFEFE9] text-stone-600 transition-colors group-has-[:checked]:bg-brand group-has-[:checked]:text-white [&>svg]:size-4">
+                                                {{ $m->logo() }}
+                                            </span>
+                                            <span class="whitespace-nowrap text-sm font-medium group-has-[:checked]:font-semibold">{{ $m->label() }}</span>
+                                            <span class="ml-auto hidden size-5 shrink-0 items-center justify-center rounded-full bg-brand text-white group-has-[:checked]:flex" aria-hidden="true">
+                                                <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="m5 12 5 5L20 7" />
+                                                </svg>
+                                            </span>
+                                        </div>
                                     </label>
                                 @endforeach
                             </div>
