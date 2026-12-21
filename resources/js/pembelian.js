@@ -238,7 +238,8 @@ function initPembelianCreate() {
     const addBtn = form.querySelector('#btn-add-row');
     const submitBtn = form.querySelector('#btn-submit');
     const itemsError = form.querySelector('#items-error');
-    const totalFooter = form.querySelector('#total-footer');
+    const ringkasanSubtotal = form.querySelector('#ringkasan-subtotal');
+    const ringkasanTotal = form.querySelector('#ringkasan-total');
 
     const CELLS = ['nama', 'kategori', 'lingkar', 'panjang', 'harga_beli', 'harga_jual'];
     const MONEY = ['harga_beli', 'harga_jual'];
@@ -266,7 +267,8 @@ function initPembelianCreate() {
             }
         });
 
-        if (totalFooter) totalFooter.textContent = rupiah(total);
+        if (ringkasanSubtotal) ringkasanSubtotal.textContent = rupiah(total);
+        if (ringkasanTotal) ringkasanTotal.textContent = rupiah(total);
     }
 
     function addRow() {
