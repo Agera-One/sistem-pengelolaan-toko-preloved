@@ -16,7 +16,7 @@ class PembayaranPenjualanRequest extends FormRequest
         return [
             'penjualan_id'          => 'required|exists:penjualan,id',
             'tanggal'               => 'required|date',
-            'metode_pembayaran'     => 'required|in:tunai,transfer',
+            'metode_pembayaran'     => 'required|in:tunai,ewallet,bank',
         ];
     }
 
@@ -28,7 +28,7 @@ class PembayaranPenjualanRequest extends FormRequest
             'tanggal.required'           => 'Tanggal bayar wajib diisi.',
             'tanggal.date'               => 'Format tanggal tidak valid.',
             'metode_pembayaran.required' => 'Pilih metode pembayaran.',
-            'metode_pembayaran.in'       => 'Metode pembayaran harus tunai atau transfer.',
+            'metode_pembayaran.in'       => 'Metode pembayaran harus tunai, e-wallet, atau bank.',
         ];
     }
 }
