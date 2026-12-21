@@ -181,7 +181,7 @@
 
             <x-ringkasan-biaya-penjualan :subtotal="$ringkasanSubtotal" :jumlah-barang="$ringkasanJumlah" :ongkir="$ongkirAwal" />
 
-            <div class="flex justify-end gap-2 border-t border-stone-300 pt-4">
+            <div class="flex justify-end gap-2">
                 <a href="{{ route('penjualan.index') }}"
                    class="rounded-lg border border-stone-300 bg-white px-5 py-2 text-center font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                     Batal
