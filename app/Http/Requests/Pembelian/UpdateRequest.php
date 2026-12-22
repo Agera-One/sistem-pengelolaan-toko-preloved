@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Pembelian;
 
+use App\Enums\PakaianStatus;
 use Illuminate\Support\Collection;
 
 class UpdateRequest extends PembelianRequest
@@ -33,7 +34,7 @@ class UpdateRequest extends PembelianRequest
     {
         return $this->lockedPakaian ??= $this->route('pembelian')
             ->pakaian()
-            ->where('status', '!=', 'Tersedia')
+            ->where('status', '!=', PakaianStatus::TERSEDIA->value)
             ->get()
             ->keyBy('id');
     }
