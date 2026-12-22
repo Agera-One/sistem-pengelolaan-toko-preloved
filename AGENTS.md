@@ -42,3 +42,9 @@ Laravel 12 + Blade + Tailwind CSS v4 + Vite 7 + vanilla JS (no SPA framework) ap
 ## Git conventions
 
 History shows a `dev` integration branch receiving per-page feature branches (`halaman-*`, `pembayaran-*`, `clean-code`) and Indonesian commit messages with Conventional Commit prefixes (`refactor:`, `style:`, `feat:`).
+
+## Database documentation
+
+Before writing queries, migrations, or editing models/enums/services/controllers, read `docs/database/README.md`, then the relevant domain file: `master-data.md`, `inventori-pembelian.md`, `penjualan-pembayaran.md`, `retur.md`, or `panduan-query-laporan.md` (for reports/dashboard). They separate actual code (`Aktual di Kode`) from PRD targets and list discrepancies.
+Keep `pelanggan` personal data (`nama`, `nomor_telepon`, `alamat`) private per UU No. 27/2022: never log/print it or expose it publicly; keep it behind `auth`.
+Do not touch the `retur` module beyond documented gaps without answering PRD US-07 open decisions in `docs/database/retur.md`; use enum classes from `app/Enums`, never hardcoded status/method strings.
