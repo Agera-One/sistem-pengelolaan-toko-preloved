@@ -20,7 +20,7 @@
                 <ol class="flex items-center gap-1.5 text-stone-500">
                     <li>
                         <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,7 +28,7 @@
                         </svg>
                     </li>
                     <li>
-                        <a class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <a class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Penjualan
                         </a>
                     </li>
@@ -37,7 +37,7 @@
                     </li>
                     <li>
                         <a href="{{ route('penjualan.index') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Penjualan</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Penjualan</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
