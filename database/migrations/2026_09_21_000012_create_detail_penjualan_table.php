@@ -17,8 +17,8 @@ return new class extends Migration
         });
     }
 
-public function down(): void
+    public function down(): void
     {
-        Schema::dropIfExists('detail_retur');
+        Schema::dropIfExists('detail_penjualan');
     }
 };
