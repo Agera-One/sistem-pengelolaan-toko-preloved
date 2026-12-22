@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('pembayaran_penjualan', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('penjualan_id')->constrained('penjualan')->onDelete('restrict');
+            $table->foreignId('penjualan_id')->unique()->constrained('penjualan')->onDelete('restrict');
 
             $table->char('kode', 15)->unique();
             $table->date('tanggal');
