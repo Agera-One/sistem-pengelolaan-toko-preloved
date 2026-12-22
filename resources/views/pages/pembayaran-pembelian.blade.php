@@ -128,8 +128,11 @@
                                     {{ $p->kode }}
                                 </td>
 
-                                <td class="whitespace-nowrap px-4 py-3.5 font-medium text-stone-900">
-                                    {{ $p->pembelian->kode }}
+                                <td class="whitespace-nowrap px-4 py-3.5">
+                                    <a href="{{ route('pembelian.show', $p->pembelian_id) }}"
+                                       class="font-medium text-stone-700 underline underline-offset-2 transition decoration-[#4A5A2A]/60 hover:decoration-[#4A5A2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand/50">
+                                        {{ $p->pembelian->kode }}
+                                    </a>
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-3.5 text-stone-700">
