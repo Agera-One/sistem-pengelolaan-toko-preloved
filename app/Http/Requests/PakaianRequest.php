@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\KategoriPakaian;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class PakaianRequest extends FormRequest
 {
@@ -17,7 +19,7 @@ class PakaianRequest extends FormRequest
             'nama'          => 'required|string|max:255',
             'lingkar'       => 'required|numeric|min:1',
             'panjang'       => 'required|numeric|min:1',
-            'kategori'      => 'required|string|max:255',
+            'kategori'      => ['required', Rule::enum(KategoriPakaian::class)],
             'harga_jual'    => 'required|numeric|min:1|gt:harga_beli',
         ];
     }
@@ -32,7 +34,7 @@ class PakaianRequest extends FormRequest
             'panjang.required'      => 'Panjang wajib diisi.',
             'panjang.numeric'       => 'Panjang harus berbentuk angka.',
             'kategori.required'     => 'Kategori wajib diisi.',
-            'kategori.max'          => 'Kategori pakaian maksimal 255 karakter.',
+            'kategori.enum'         => 'Kategori pakaian tidak valid.',
             'harga_jual.required'   => 'Harga jual wajib diisi.',
             'harga_jual.numeric'    => 'Harga jual harus berbentuk angka.',
         ];
