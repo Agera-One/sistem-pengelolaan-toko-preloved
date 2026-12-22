@@ -115,7 +115,7 @@ class PenjualanService
                 'pelanggan_id' => $data['pelanggan_id'],
             ] + $totals)->save();
 
-            DetailPenjualan::where('penjualan_id', $penjualan->getKey())->delete();
+            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
 
             $this->simpanDetail($penjualan, $items);
 
@@ -126,7 +126,7 @@ class PenjualanService
     public function destroy(Penjualan $penjualan)
     {
         DB::transaction(function () use ($penjualan) {
-            $penjualan->detailPenjualan()->delete();
+            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
             $penjualan->delete();
         });
     }
@@ -145,13 +145,12 @@ class PenjualanService
 
     protected function simpanDetail(Penjualan $penjualan, Collection $items): void
     {
-        $detailData = $items->map(fn ($item) => [
-            'penjualan_id' => $penjualan->getKey(),
-            'pakaian_id'   => $item['pakaian_id'],
-            'harga_jual'   => $item['harga_jual'],
-        ])->toArray();
-
-        DetailPenjualan::insert($detailData);
+        foreach ($items as $item) {
+            $penjualan->detailPenjualan()->create([
+                'pakaian_id' => $item['pakaian_id'],
+                'harga_jual' => $item['harga_jual'],
+            ]);
+        }
     }
 
     protected function dataForm(Collection $pakaian, array $items = []): array
