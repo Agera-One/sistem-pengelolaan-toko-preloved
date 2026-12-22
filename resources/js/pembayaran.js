@@ -278,11 +278,9 @@ function initPembayaran() {
 
         setText('d-nominal', rupiah(data.nominal));
         setText('d-sub', `${data.kode_bayar} · ${tanggalIndo(data.tanggal)}`);
-        setText('d-kode-bayar', data.kode_bayar);
-        setText('d-tanggal', tanggalIndo(data.tanggal));
         setText('d-metode', data.metode_label);
-        setText(config.idDetailPihak, relasi ? relasi[config.pihak] : '-');
-        setText(config.idDetailKode, relasi ? relasi.kode : '-');
+        setText('d-supplier', relasi ? relasi[config.pihak] : '-');
+        setText('d-kode-beli', relasi ? relasi.kode : '-');
 
         modal.buka(modalDetail);
     };
