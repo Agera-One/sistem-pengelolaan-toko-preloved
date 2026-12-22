@@ -69,48 +69,12 @@ const setText = (id, teks) => {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Menu aksi (titik tiga)                                                     */
-/* -------------------------------------------------------------------------- */
-
-function createMenu() {
-    const tutup = () => {
-        document.querySelectorAll('[role="menu"]').forEach((menu) => (menu.hidden = true));
-        document
-            .querySelectorAll('[data-menu-toggle]')
-            .forEach((toggle) => toggle.setAttribute('aria-expanded', 'false'));
-    };
-
-    const handleClick = (e) => {
-        const toggle = e.target.closest('[data-menu-toggle]');
-
-        if (toggle) {
-            e.stopPropagation();
-            const menu = byId(toggle.dataset.menuToggle);
-            const sedangTerbuka = toggle.getAttribute('aria-expanded') === 'true';
-
-            tutup();
-
-            if (!sedangTerbuka && menu) {
-                toggle.setAttribute('aria-expanded', 'true');
-                menu.hidden = false;
-            }
-            return true;
-        }
-
-        if (!e.target.closest('[role="menu"]')) tutup();
-        return false;
-    };
-
-    return { tutup, handleClick };
-}
-
-/* -------------------------------------------------------------------------- */
 /* Modal                                                                      */
 /* -------------------------------------------------------------------------- */
 
-function createModals(modals, menu) {
+function createModals(modals) {
     const buka = (modal) => {
-        menu.tutup();
+        document.dispatchEvent(new CustomEvent('dropdown:close'));
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         document.body.classList.add('overflow-hidden');
@@ -184,8 +148,7 @@ function initPembayaran() {
     const select = byId(config.field);
     const btnSimpan = byId('btn-simpan');
 
-    const menu = createMenu();
-    const modal = createModals([modalForm, modalDetail], menu);
+    const modal = createModals([modalForm, modalDetail]);
     const errors = createFormErrors(
         form,
         FIELD_WAJIB(config).map(([nama]) => nama),
@@ -279,8 +242,8 @@ function initPembayaran() {
         setText('d-nominal', rupiah(data.nominal));
         setText('d-sub', `${data.kode_bayar} · ${tanggalIndo(data.tanggal)}`);
         setText('d-metode', data.metode_label);
-        setText('d-supplier', relasi ? relasi[config.pihak] : '-');
-        setText('d-kode-beli', relasi ? relasi.kode : '-');
+        setText(config.idDetailPihak, relasi ? relasi[config.pihak] : '-');
+        setText(config.idDetailKode, relasi ? relasi.kode : '-');
 
         modal.buka(modalDetail);
     };
@@ -341,8 +304,6 @@ function initPembayaran() {
     /* ---------- Event listener ---------- */
 
     const handleClick = (e) => {
-        if (menu.handleClick(e)) return;
-
         const tombol = (atribut) => e.target.closest(`[${atribut}]`);
 
         const ubah = tombol('data-pembayaran-ubah');
