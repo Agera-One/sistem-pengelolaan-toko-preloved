@@ -159,7 +159,7 @@
                                     </button>
 
                                     <div id="menu-pembayaran-{{ $p->getKey() }}" role="menu" hidden class="fixed z-50 w-44 rounded-lg border border-stone-300 bg-white p-1 text-left shadow-lg">
-                                        <button type="button" role="menuitem" data-pembayaran-detail data-pembayaran="{{ json_encode($p->payload) }}" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-stone-700 transition hover:bg-brand/10 hover:text-brand focus:bg-brand/10 focus:outline-none">
+                                        <button type="button" role="menuitem" data-pembayaran-detail data-pembayaran='{{ json_encode($p->payload) }}' class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-stone-700 transition hover:bg-brand/10 hover:text-brand focus:bg-brand/10 focus:outline-none">
                                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
                                                 <circle cx="12" cy="12" r="3" />
@@ -382,18 +382,15 @@
             <div class="takik takik-atas-bawah relative bg-white px-6 py-3">
                 <div class="absolute inset-x-6 top-0 border-t-2 border-dashed border-stone-300"></div>
                 <dl class="text-sm">
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Kode Pembayaran</dt><dd id="d-kode-bayar" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Tanggal</dt><dd id="d-tanggal" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Metode Pembayaran</dt><dd id="d-metode" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Nama Supplier</dt><dd id="d-supplier" class="text-right font-medium text-stone-900"></dd></div>
+                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Metode</dt><dd id="d-metode" class="text-right font-medium text-stone-900"></dd></div>
+                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Supplier</dt><dd id="d-supplier" class="text-right font-medium text-stone-900"></dd></div>
                     <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Kode Pembelian</dt><dd id="d-kode-beli" class="text-right font-medium text-stone-900"></dd></div>
                 </dl>
             </div>
 
-            <div class="takik takik-atas relative rounded-b-2xl bg-white px-6 pb-6 pt-6 text-center">
+            <div class="takik takik-atas relative rounded-b-2xl bg-white px-6 pb-6 pt-4 text-center">
                 <div class="absolute inset-x-6 top-0 border-t-2 border-dashed border-stone-300"></div>
-                <p class="text-stone-500">Simpan resi ini sebagai bukti pembayaran</p>
-                <p class="mt-3 font-bold text-stone-900">TRISTANTI STORE</p>
+                <p class="mt-1 font-bold text-stone-900">TRISTANTI STORE</p>
             </div>
         </div>
     </div>
