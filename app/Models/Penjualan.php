@@ -52,10 +52,6 @@ class Penjualan extends Model
         return $this->hasMany(DetailPenjualan::class, 'penjualan_id');
     }
 
-    public function detailRetur(): HasMany
-    {
-        return $this->hasMany(DetailRetur::class, 'penjualan_id');
-    }
 
     public function pakaian(): BelongsToMany
     {
@@ -63,8 +59,8 @@ class Penjualan extends Model
             ->withPivot('harga_jual');
     }
 
-    public function retur(): BelongsToMany
+    public function retur(): HasMany
     {
-        return $this->belongsToMany(Retur::class, 'detail_retur', 'penjualan_id', 'retur_id');
+        return $this->hasMany(Retur::class, 'penjualan_id');
     }
 }
