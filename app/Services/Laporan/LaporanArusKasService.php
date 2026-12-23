@@ -30,7 +30,7 @@ class LaporanArusKasService
             $queryMasuk = PembayaranPenjualan::with('penjualan.pelanggan')
                 ->whereBetween('tanggal', [$mulai, $selesai]);
             $this->applySearch($queryMasuk, $q, 'penjualan.pelanggan');
-            $this->append($rows, $queryMasuk->get(), 'Uang Masuk', 'Pembayaran Penjualan', fn ($item) => $item->penjualan?->pelanggan?->nama, fn () => 0, fn ($item) => $item->nominal);
+            $this->append($rows, $queryMasuk->get(), 'Uang Masuk', 'Pembayaran Penjualan', fn ($item) => $item->penjualan?->pelanggan?->nama, fn ($item) => $item->nominal, fn () => 0);
         }
 
         if ($jenis === null || $jenis === '' || $jenis === 'Uang Keluar') {
