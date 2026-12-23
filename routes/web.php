@@ -10,6 +10,7 @@ use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\PenjualanController;
 use App\Http\Controllers\ReturController;
 use App\Http\Controllers\SupplierController;
+use App\Services\DashboardService;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
@@ -18,7 +19,7 @@ Route::middleware('guest')->group(function () {
 });
 
 Route::middleware('auth')->group(function () {
-    Route::get('/dashboard', fn () => view('pages.dashboard'))->name('dashboard');
+    Route::get('/dashboard', fn (DashboardService $service) => view('pages.dashboard', $service->build()))->name('dashboard');
 
     Route::resource('pakaian', PakaianController::class)->except(['show', 'create', 'store', 'edit']);
     Route::resource('pelanggan', PelangganController::class)->except(['show', 'create', 'edit']);
@@ -32,7 +33,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('penjualan', PenjualanController::class);
     Route::resource('pembayaran-penjualan', PembayaranPenjualanController::class)
         ->except(['show', 'create', 'edit'])
-        ->names('pembayaran-penjualian');
+        ->names('pembayaran-penjualan');
 
     Route::resource('retur', ReturController::class);
 
