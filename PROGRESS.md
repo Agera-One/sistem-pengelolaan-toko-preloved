@@ -1,7 +1,7 @@
 # PROGRESS.md — TRISTANTI PRELOVED
 
 **Status:** Seluruh pertanyaan alur bisnis sudah dijawab. Siap masuk tahap `build`.
-**Terakhir diperbarui:** 2026-12-24
+**Terakhir diperbarui:** 2026-12-25
 
 ---
 
@@ -131,13 +131,13 @@ Hanya tampilkan identitas operasional minimum: **nama**, **kode transaksi**, dan
 | **Pakaian Tersedia** | Snapshot `COUNT(status = tersedia)` saat ini |
 | **Tagihan Belum Dibayar** | Dipisah: Piutang Penjualan dan Utang Pembelian, dihitung langsung dari status `belum bayar` (bukan selisih omzet/uang masuk) |
 
-**Interaksi kartu:** Pintasan navigasi saja (bukan drill-down di Dashboard).
+**Interaksi kartu (implementasi final):** Pintasan navigasi saja (bukan drill-down di Dashboard).
 - Penjualan Bulan Ini → Laporan Penjualan (filter bulan berjalan)
 - Pemasukan Bulan Ini → `/pembayaran-penjualan` (filter bulan berjalan)
 - Pengeluaran Bulan Ini → Hub `/laporan`
 - Laba Bulan Ini → Laporan Laba dan Rugi (filter bulan berjalan)
-- Pakaian Tersedia → `/pakaian` (filter `status = tersedia`)
-- Tagihan Belum Dibayar → tautan terpisah: Piutang ke `/penjualan` (`status = belum bayar`), Utang ke `/pembelian` (`status = belum bayar`)
+- Pakaian Tersedia → Laporan Stok Pakaian (`laporan.stok-pakaian`)
+- Tagihan Belum Dibayar → Laporan Semua Pihak (`laporan.semua-pihak`); blok Pelanggan/Supplier menautkan tiap nota ke detail (`penjualan.show`/`pembelian.show`) dan "Lihat semua" ke `laporan.semua-pihak?jenis=pelanggan|supplier`
 
 **Blok Tagihan Belum Dibayar:** Dua blok terpisah (`Tagihan Pelanggan` / `Tagihan ke Supplier`). Urut tanggal terlama (`ASC`), maksimal 5 baris, tanpa pagination, tautan *"Lihat semua"* ke halaman terkait. Kolom: Kode Transaksi (tautan detail), Nama, Tanggal, Nominal Tagihan.
 
@@ -170,7 +170,7 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 
 ---
 
-## 3. Pemetaan 8 Sub-halaman Laporan
+## 3. Pemetaan 9 Sub-halaman Laporan
 
 | No | Sub-halaman | Tanggal Acuan | Isi Utama |
 |---|---|---|---|
@@ -180,8 +180,11 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 | 4 | **Laporan Semua Transaksi** | Tanggal masing-masing peristiwa | Jejak audit kronologis: pembelian, penjualan, pembayaran pembelian, pembayaran penjualan, retur. Nominal informatif. Tanpa kartu total kas. |
 | 5 | **Laporan Laba dan Rugi** | `penjualan.tanggal` / `retur.tanggal` / `pembelian.tanggal` | Omzet (status sudah bayar, tanpa ongkir) − refund − HPP terjual (harga_beli item tidak diretur). Expand/collapse per baris. Catatan UI wajib. |
 | 6 | **Laporan Semua Pihak** | Lintas periode (status saat ini) | Ringkasan tagihan terbuka: pelanggan (`belum bayar`) dan supplier (`belum bayar`). Filter: Semua / Pelanggan / Supplier. |
-| 7 | **Laporan Pihak** | Periode tagihan & pembayaran | Rincian per pihak: kolom `Tagihan`, `Pembayaran`, `Sisa`. Tanpa Debit/Kredit/saldo berjalan. |
-| 8 | **Laporan Stok Pakaian** | Snapshot + pergerakan periode | Snapshot: Tersedia, Terjual, Total Modal Tersedia. Pergerakan: Masuk, Terjual, Diretur (kejadian `detail_retur`). |
+| 7 | **Laporan Supplier** | Periode tagihan & pembayaran | Rincian per supplier: kolom `Tagihan`, `Pembayaran`, `Sisa`. Tanpa Debit/Kredit/saldo berjalan. |
+| 8 | **Laporan Pelanggan** | Periode tagihan & pembayaran | Rincian per pelanggan: kolom `Tagihan`, `Pembayaran`, `Sisa`, plus catatan retur. Tanpa Debit/Kredit/saldo berjalan. |
+| 9 | **Laporan Stok Pakaian** | Snapshot + pergerakan periode | Snapshot: Tersedia, Terjual, Total Modal Tersedia. Pergerakan: Masuk, Terjual, Diretur (kejadian `detail_retur`). |
+
+**Catatan:** Tidak ada `Laporan Pihak` (`laporan.pihak`). Rincian per pihak ditangani oleh **Laporan Supplier** dan **Laporan Pelanggan**; ringkasan lintas periode oleh **Laporan Semua Pihak**.
 
 ---
 
@@ -224,16 +227,18 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 - Hub mengaktifkan lima kartu Phase 2A/2B; tiga kartu Phase 2C tetap `Segera hadir`
 
 ### Phase 2C — Semua Pihak, Pihak, Stok Pakaian + Index
-- Route `laporan.semua-pihak`, `laporan.pihak`, `laporan.stok-pakaian`
+- Route `laporan.semua-pihak`, `laporan.supplier`, `laporan.pelanggan`, `laporan.stok-pakaian`
 - Service: Semua Pihak, Pihak, Stok Pakaian
 - View: 3 sub-halaman
 - Migration index laporan (disetujui L9)
 
-### Phase 3 — Dashboard & Verifikasi Akhir
-- Route `/dashboard` (ganti closure): service Dashboard metrik
-- View: 6 kartu ringkasan + 2 blok tagihan belum dibayar
-- Verifikasi konsistensi angka lintas laporan dan dashboard
-- Uji performa (target ≤3 detik) dan aksesibilitas
+### Phase 3 — Dashboard & Verifikasi Akhir (selesai)
+- Route `/dashboard` (closure meng-inject `DashboardService::build()`): seluruh agregasi metrik ada di `app/Services/DashboardService.php`
+- `DashboardService` memakai ulang service laporan aktual: `LaporanLabaRugiService::labaRugi()` untuk `Laba Bulan Ini` (identik 100% dengan `/laporan/laba-rugi`), rentang bulan kalender berjalan, seluruh nominal di-cast `(int)`, tanpa join tabel detail (bebas double-counting)
+- View `pages/dashboard.blade.php` + komponen `components/dashboard/kartu-metrik.blade.php`: 6 kartu pintasan navigasi (tanpa drill-down internal) + 2 blok tagihan (Pelanggan & Supplier, maks 5 baris, urut tanggal terlama, empty state Bahasa Indonesia, hanya kode/nama/tanggal/nominal per L10)
+- Pintasan kartu: Penjualan → `laporan.penjualan` (rentang bulan berjalan); Pemasukan → `pembayaran-penjualan.index` (rentang bulan berjalan); Pengeluaran → `laporan.index`; Laba → `laporan.laba-rugi` (rentang bulan berjalan); Pakaian Tersedia → `laporan.stok-pakaian`; Tagihan Belum Dibayar → `laporan.semua-pihak` (blok: `penjualan.show`/`pembelian.show` + "Lihat semua" ke `laporan.semua-pihak?jenis=pelanggan|supplier`)
+- Feature test `tests/Feature/DashboardTest.php`: akses auth, konsistensi angka identik lintas modul (Laporan Penjualan, Buku Harian, Laba Rugi, Stok Pakaian, Semua Pihak), privasi L10, batasan MVP (tanpa grafik/filter periode/cetak), tautan valid, dan batas query anti N+1
+- Perbaikan ikutan: bug `LaporanArusKasService::bukuHarian()` (baris Uang Masuk memasukkan nominal ke kolom keluar) dan typo nama route `pembayaran-penjualian.*` → `pembayaran-penjualan.*`
 
 ### §5.1 Refactor Service Laporan
 Berikut catatan struktur baru service laporan setelah refactor modular:
