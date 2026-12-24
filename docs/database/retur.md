@@ -1,75 +1,75 @@
 # Domain Retur
 
-Pencatatan pengembalian pakaian terjual dan refund. **Saat ini hanya skema & model**; belum ada controller, service, request, observer, route, maupun view. Target fitur ada di `PRD.md` US-07.
+Modul lengkap: model, migration, service, request, controller, observer, view, route. Dikerjakan selama Phase 1.
 
 ## Sumber Aktual
-- `database/migrations/2026_09_21_000009_create_retur_table.php`
-- `database/migrations/2026_09_21_000012_create_detail_retur_table.php`
-- `app/Models/Retur.php`, `app/Models/DetailRetur.php`, `app/Models/Penjualan.php`
-- `app/Enums/MetodePembayaran.php`
-- `app/Services/CodeGeneratorService.php` (method `retur()`, prefix `RTR`)
-- `PRD.md` bagian Aturan bisnis utama, US-07, Data, Keamanan
 
-## Tabel `retur`
+### Migrasi (sudah diterapkan ke DB `toko_preloved`)
 
-Fungsi: header transaksi retur/refund untuk satu penjualan.
+- `2026_12_24_000001_alter_retur_table.php`: `metode_refund` nullable, UNIQUE `retur_penjualan_id_unique` (meliputi `kode` tetap UNIQUE & `metode_refund` boleh null).
+- `2026_12_24_000002_alter_detail_retur_table.php`: UNIQUE `detail_retur_detail_penjualan_id_unique` pada `detail_penjualan_id`.
 
-| Kolom | Tipe & Panjang | Nullable | Default | Key/Index | Cast Model & Keterangan |
-|---|---|---|---|---|---|
-| id | bigint unsigned | no | auto | PK | |
-| penjualan_id | bigint unsigned | no | - | FK -> penjualan.id | `onDelete('restrict')` |
-| user_id | bigint unsigned | no | - | FK -> users.id | `onDelete('restrict')` |
-| kode | char(15) | no | - | UNIQUE | `RTR-YYYYMM-0001` (generator tersedia) |
-| tanggal | date | no | - | - | cast `date` |
-| total_refund | int unsigned | no | - | - | boleh 0 |
-| metode_refund | varchar(255) | **no** | - | - | cast enum `MetodePembayaran` (non-null) |
-| created_at, updated_at | timestamp | yes | null | - | |
+### Model & Enum
 
-- **Relasi**: `penjualan_id -> penjualan.id` (N—1, restrict; `belongsTo penjualan`); `user_id -> users.id` (N—1, restrict; `belongsTo user`); `retur.id` 1—N `detail_retur.retur_id` (`hasMany detailRetur`). Dari `Penjualan`: `hasMany retur` via `penjualan_id`.
-- **Constraints & Indexes**: UNIQUE `kode`. Tidak ada index `penjualan_id`/`tanggal` — `[BELUM ADA DI SKEMA]`.
-- **Enum `MetodePembayaran`**: `tunai`, `ewallet`, `bank`.
-- **Kode otomatis**: `CodeGeneratorService::retur()` prefix `RTR` (tersedia, belum dipakai karena belum ada service). Pola `PREFIX-YYYYMM-0001`, batas 9.999/bulan tidak divalidasi.
-- **Aturan bisnis aktual**: `[TIDAK TERDEFINISI]` di kode — belum ada logika apa pun. Yang ada hanya cast enum, `$guarded = []`, dan trait `Searchable`/`Filterable` **tidak** dipakai.
+- `app/Models/Retur.php`: relasi `penjualan`, `user`, `detailRetur`, `hasResoldItems()`, `$guarded = []`, casts `metode_refund => MetodePembayaran::class`.
+- `app/Models/DetailRetur.php`: relasi `retur`, `detail_penjualan`, `harga`, `alasan`.
+- `app/Enums/MetodePembayaran.php`: cases `tunai`, `ewallet`, `bank`; `label()`, `badgeColor()`, `dotColor()`.
+- `app/Enums/PakaianStatus.php`: `TERSEDIA`, `TERJUAL`; `badgeColor()`, `dotColor()`.
 
-## Tabel `detail_retur`
+### Service (terintegrasi guard)
 
-Fungsi: baris pakaian terjual yang diretur beserta alasan.
+- `app/Services/ReturService.php`: `index`, `show`, `create`, `store` (DB transaction, `lockForUpdate`, validasi kronologi A1/A2, sinkronisasi `pakaian.status => tersedia` setelah create/update), `edit`, `update` (tolak pindah `penjualan_id`, resolve metode refund ke enum atau null, sinkronisasi status), `destroy` (assertMutable — blokir jika pakaian sudah dijual kembali).
 
-| Kolom | Tipe & Panjang | Nullable | Default | Key/Index | Cast Model & Keterangan |
-|---|---|---|---|---|---|
-| id | bigint unsigned | no | auto | PK | |
-| retur_id | bigint unsigned | no | - | FK -> retur.id | `onDelete('restrict')` |
-| detail_penjualan_id | bigint unsigned | no | - | FK -> detail_penjualan.id | `onDelete('restrict')`; **tidak ada UNIQUE** |
-| harga | int unsigned | no | - | - | nilai harga item yang diretur |
-| alasan | varchar(255) | no | - | - | alasan per pakaian |
+### Request (validasi)
 
-- **Timestamps**: tidak ada (`$timestamps = false`).
-- **Relasi**: `retur_id -> retur.id` (N—1, restrict; `belongsTo retur`); `detail_penjualan_id -> detail_penjualan.id` (N—1, restrict; `belongsTo detailPenjualan`).
-- **Constraints & Indexes**: **tidak ada UNIQUE** pada `detail_penjualan_id` — aturan "satu barang terjual hanya bisa diretur sekali" (PRD US-07) belum dijaga DB; usulan `[BELUM ADA DI SKEMA]`: UNIQUE `detail_retur(detail_penjualan_id)` (atau validasi aplikasi + transaksi).
+- `app/Http/Requests/ReturRequest.php`: `penjualan_id` required|exists, `tanggal` required|date, `metode_refund` nullable|in:tunai,ewallet,bank, `detail_items` required|array|min:1, `detail_items.*.detail_penjualan_id` required|distinct|integer, `detail_items.*.alasan` required|string|max:255.
 
-## Kontrak Implementasi vs PRD (US-07)
+### Controller (alur lengkap)
 
-| Kebutuhan PRD US-07 | Aktual di Kode | Gap / Catatan |
+- `app/Http/Controllers/ReturController.php`: `index`, `show`, `create`, `store` (service+redirect), `show`, `edit`, `update` (catch ValidationException → back with errors), `destroy` (catch ValidationException → back with errors).
+
+### Observer (sinkronisasi status)
+
+- `app/Observers/DetailReturObserver.php`: `created` → jika `pakaian` tidak ada yg terjual di detail lain → update status `tersedia`; `deleted` → jika tidak ada lagi yg terjual → update status `terjual`.
+
+### View (index/create/edit/detail)
+
+- `resources/views/pages/retur/index.blade.php`: daftar retur, filter metode refresh, menu aksi.
+- `resources/views/pages/retur/create.blade.php`: form penjualan/tanggal/metode refund + JS dinamis baris barang (ambil dari penjualanOptions).
+- `resources/views/pages/retur/edit.blade.php`: form alasan per item, tabel `id="tabel-barang-retur"` + JS sinkronisasi checkbox, `textarea` alasan, select penjualan yang filter sudah punya item & belum punya retur lain.
+- `resources/views/pages/retur/detail.blade.php`: read-only detail retur dengan `format_rupiah()`, badge metode refund, `inisial` pembuat, tombol batal/ubah (terkunci jika `hasResoldItems`).
+
+### Route
+
+- `routes/web.php`: `Route::resource('retur', ReturController::class)` (terdapat show, store, update, destroy).
+
+## Kontrak Implementasi vs PRD US-07
+
+| Kebutuhan | Implementasi Saat Ini | Catatan |
 |---|---|---|
-| Pilih penjualan lalu pilih pakaian + alasan per pakaian | Tabel `retur` + `detail_retur.alasan` ada; model ada | Controller, service, FormRequest, view, route **belum ada**; sidebar `retur.*` fallback `#` |
-| Retur hanya untuk penjualan sudah dibayar, apa pun metodenya | `[TIDAK TERDEFINISI]` | Perlu validasi `penjualan.status = sudah bayar` saat implementasi |
-| Satu barang terjual hanya diretur sekali | `[TIDAK TERDEFINISI]` | Belum ada UNIQUE `detail_retur.detail_penjualan_id` maupun validasi |
-| E-wallet/bank: refund = `harga_jual` item yang diretur, tanpa ongkir, otomatis | Kolom `detail_retur.harga`, `retur.total_refund` tersedia | Rumus belum diimplementasikan (service belum ada) |
-| Tunai/COD: refund Rp0 | `MetodePembayaran` hanya `tunai`,`ewallet`,`bank` (tidak ada `cod`) | `[TIDAK TERDEFINISI]` pemetaan "COD" ke enum; perlu keputusan owner |
-| `metode_refund` boleh kosong jika refund Rp0 (PRD bagian Data) | Kolom `retur.metode_refund` **NOT NULL**; cast enum non-nullable | **Gap skema**: perlu migration baru, kolom nullable / cast nullable, bila aturan ini dipakai |
-| Pakaian diretur kembali `tersedia` | Status pakaian diatur `DetailPenjualanObserver`; belum ada observer/handler retur | Tidak ada mekanisme yang mengubah `pakaian.status` saat retur (dan bila pakaian sudah kembali tersedia lalu terjual lagi, status berdasar `pakaian.status` tidak bisa membedakan "pernah diretur") |
-| Kode `RTR` otomatis | `CodeGeneratorService::retur()` prefix `RTR` ada | Belum dipanggil di service mana pun; perlu dibuat di dalam `DB::transaction()` |
-| `user_id` pencatat | FK tersedia | Diisi dari `auth()->id()` saat implementasi |
-| `total_refund` = jumlah `detail_retur.harga`? | `[TIDAK TERDEFINISI]` | Perlu spec: total_refund dihitung Σ harga item retur untuk ewallet/bank, 0 untuk tunai |
-
-## Ambiguitas `[TIDAK TERDEFINISI]` (butuh keputusan owner)
-- Apakah retur selalu penuh per penjualan atau parsial per item (skema mendukung parsial).
-- Pemetaan metode "COD" pada PRD ke enum `MetodePembayaran` (`tunai`/`ewallet`/`bank`).
-- Nilai `metode_refund` saat refund Rp0: `NULL` (sesuai PRD Data) atau nilai enum.
-- Apakah `pakaian` yang diretur otomatis `tersedia` dan boleh langsung dijual ulang; bagaimana menandai status "diretur" untuk laporan Stok (PRD US-08 meminta jumlah diretur).
-- Tanggal referensi laporan retur: `retur.tanggal` atau `penjualan.tanggal`.
+| `pembayaran_penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` (inklusif) | `ReturService::validateKronologi()` mengecek: `tanggal >= penjualan`, `tanggal >= pembayaran` (jika ada), `tanggal <= min(hari ini, penjualan + 5)`. | |
+| HPP Laba Rugi: Σ `pakaian.harga_beli` detail_penjualan − Σ detail_retur, berdasarkan `detail_penjualan_id` | Implementasi belum menghitung HPP laba rugi (hanya service retur); data `harga_beli` ada di pakaian. | |
+| `metode_refund` nullable; UNIQUE `retur.penjualan_id`; UNIQUE `detail_retur.detail_penjualan_id` | Migrasi 000001 (nullable metode_refund + UNIQUE penjualan_id) & 000002 (UNIQUE detail_penjualan_id) diterapkan ke DB. | |
+| Retur hanya untuk penjualan `sudah bayar` | `ReturService::assertEligiblePenjualan()` memverifikasi `status === SUDAH_BAYAR` dan tidak ada retur lain. | |
+| Satu retur per penjualan | Validasi di service: jika ada retur lain (kecuali `ignoreReturId`) → gagal. | |
+| Item tidak boleh diretur dua kali | Validasi UNIQUE `detail_retur.detail_penjualan_id` di migrasi + `lockAndValidateDetails` mengecek `existing->retur_id !== $returId`. | |
+| A1: Retur tidak boleh diubah/hapus jika item sudah dijual kembali | `ReturService::assertMutable()` memanggil `hasResoldItems()` → throw ValidationException. | |
+| A2: Kunci `harga_beli` item barruwayat | `PembelianService::update` memakai `Arr::except($attributes, ['harga_beli'])` untuk item terkunci. | |
+| Observer flip status `pakaian` ke `tersedia` setelah create/update/hapus retur | `DetailReturObserver` menangani sinkronisasi status. | |
+| `metode_refund` null → tampil `-` di UI | View edit/detail menampilkan `$retur->metode_refund ?? '-'`. | |
+| Form create/edit retur penuh | View create menggunakan JS memilih barang dari penjualanOptions; view edit menampilkan item retur saat ini + textarea alasan. | |
+| Pembayaran penjualan destroy diblokir jika ada retur terkait | `PembayaranPenjualanController::destroy` cek `retur()->exists()` → throw ValidationException. | |
+| Penjualan destroy diblokir jika ada retur terkait | `PenjualanService::destroy` cek `retur()->exists()` → throw ValidationException. | |
+| Pakaian destroy diblokir jika sudah punya riwayat penjualan | `PakaianService::destroy` cek `detailPenjualan()->exists()` → throw ValidationException. | |
+| Supplier destroy diblokir jika sudah punya pembelian | `SupplierController::destroy` cek `pembelian()->exists()` → throw ValidationException. | |
+| Pelanggan destroy diblokir jika sudah punya penjualan | `PelangganController::destroy` cek `penjualan()->exists()` → throw ValidationException. | |
 
 ## Gotchas AI
-- Jangan mengarang aturan bisnis retur di luar PRD US-07; ikuti keputusan owner di atas.
-- Jangan hardcode string status/metode; gunakan `PakaianStatus`, `PenjualanStatus`, `MetodePembayaran`.
-- Saat implementasi: bungkus create retur + update status pakaian dalam `DB::transaction()`, panggil `CodeGeneratorService::retur()`, dan pertimbangkan `lockForUpdate` pada `detail_penjualan` untuk mencegah retur ganda.
+
+- Jangan hardcode string status/metode; pakailah `PakaianStatus`, `MetodePembayaran`, `PenjualanStatus`.
+- Validasi kronolikinkronologi B2/R4: `pembayaran_penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` inklusif. Validasi di `ReturService::validateKronologi()`.
+- Gunakan `lockForUpdate` di service saat lock detail penjualan & pakaian untuk mencegah race condition retur ganda.
+- `CodeGeneratorService::retur()` pakai prefix `RTR` pola `RTR-YYYYMM-0001`.
+- `format_rupiah()` untuk output nilai uang; `PakaianStatus::badgeColor()` untuk warna badge status.
+- `metode_refund` null tampil `-` di view; hindari `null` di form validation — gunakan `nullable|in:tunai,ewallet,bank`.
+- Jangan lupa `withErrors` di controller saat `ValidationException` agar pesan muncul di view.
