@@ -235,6 +235,45 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 - Verifikasi konsistensi angka lintas laporan dan dashboard
 - Uji performa (target ≤3 detik) dan aksesibilitas
 
+### §5.1 Refactor Service Laporan
+Berikut catatan struktur baru service laporan setelah refactor modular:
+
+- **LaporanSupport**: helper bersama agar tidak ada duplikasi antar service
+  - `rentangDefault(bool $today = false): array` — rentang tanggal default (bulan berjalan/hari ini)
+  - `resolveFilter(array $query, bool $today = false, array $extra = []): array` — filter default + tambahan (mis. `jenis` untuk Buku Harian, `status` untuk Nota)
+  - `kpi(string $label, int $value): array` — format `['label', 'value', 'active' => $value > 0]`
+  - `paginateCollection(Collection $items, int $perPage = 10, string $pageName = 'page', ?array $query = null): LengthAwarePaginator` — pertahankan `request()->url()` dan query filter; seluruh panggilan pagination bernama menggunakan array `['*']`
+- **LaporanNotaService** (dari `LaporanService`): penjualan & pembelian
+  - Menghapus dependensi mati `CodeGeneratorService` dari constructor
+  - Import `LengthAwarePaginator` yang tidak terpakai dibuang
+  - Kontrak key return (`filter`, `transactions`, `kpi`, `kpiDrillDown`, `statuses`) tetap dippertahankan
+- **LaporanArusKasService** (dari `LaporanPhase2BService`): `bukuHarian` & `semuaTransaksi`
+  - Method: `bukuHarian(array $query): array` (`filter`, `entries`) dan `semuaTransaksi(array $query): array` (`filter`, `transactions`)
+  - Tie-break sorting deterministik (`tanggal`, `jenis`, `kode`), nama kategori (`Uang Masuk`, `Uang Keluar`, `Pembelian`, `Penjualan`, `Pembayaran Pembelian`, `Pembayaran Penjualan`, `Retur`), serta seluruh aturan `L1` & `L3`
+  - Bug fix: filter `$jenis` hanya query tabel kategori/jenis terpilih dan filter `$q` ke query SQL sebelum `concat()`/`sort()`/`paginate()` agar tidak memuat baris tak relevan
+  - `where('ongkir', '>', 0)` pada `bukuHarian()` untuk baris `Ongkir Kirim`
+  - Cast hasil `sum()` eksplisit ke `(int)` untuk keamanan driver SQLite/MySQL
+- **LaporanLabaRugiService** (dari `LaporanPhase2BService`): `labaRugi`
+  - Dipisah agar nanti bisa langsung di-inject ulang oleh `DashboardService` pada Phase 3 (`D2.4`)
+  - Metode: `labaRugi(array $query): array` (`filter`, `summary`, `details`)
+  - Rumus HPP berbasis `detail_penjualan_id` (bukan `pakaian_id`)
+  - Cast hasil `sum()` (`omzet`, `refund`, `hppPenjualan`, `hppRetur`) secara eksplisit ke `(int)` aman untuk driver SQLite maupun MySQL
+- **LaporanPihakService** (di namespace `App\Services\Laporan`): `semuaPihak`, `supplier`, `pelanggan`
+  - Method: `semuaPihak(array $query): array`, `supplier(array $query): array`, `pelanggan(array $query): array` (beserta helper pencarian, catatan pembayaran nota lalu, dan drilldown)
+  - **Keluarkan** `stokPakaian()` dari class ini (dipindah ke `LaporanStokService`)
+  - Pertahankan persis seluruh key return (`semuaPihak`: `filter`, `jenis`, `q`, `entries`, `kpi`; `supplier`: `filter`, `supplierId`, `q`, `suppliers`, `rows`, `kpi`, `catatan`, `drilldown`; `pelanggan`: `filter`, `pelangganId`, `q`, `pelanggan`, `rows`, `kpi`, `catatan`, `drilldown`)
+- **LaporanStokService** (baru): `stokPakaian(array $query): array` (`filter`, `snapshot`, `pergerakan`)
+  - Method: `stokPakaian(array $query): array` (`filter`, `snapshot`, `pergerakan`)
+- **Bug & Kualitas Wajib Selama Refactor:**
+  1. `supplier_id` / `pelanggan_id` kosong (`""`) dari dropdown "Semua" tidak berubah menjadi `0` dan mengosongkan tabel (validasi `$raw = $query['supplier_id'] ?? null) !== null && $raw !== '' && (int) $raw > 0 ? (int) $raw : null`)
+  2. N+1 query di loop `supplier()` dan `pelanggan()` diganti query agregasi SQL `GROUP BY` terpisah per metrik (`tagihan`, `pembayaran`, `sisa`, dan khusus pelanggan `retur`), dipetakan via `keyBy(...)` — jangan join ke `detail_penjualan`/`detail_retur` agar tidak terjadi *double-counting*
+  3. Filter baris `ongkir = 0` & optimasi query di `LaporanArusKasService`: `where('ongkir', '>', 0)` untuk baris `Ongkir Kirim`; jika tidak ada test yang mewajibkan baris refund `Rp0` muncul di Buku Harian, biarkan tetap mengikuti kontrak saat ini
+  4. Dorong filter `$jenis` (hanya query tabel yang sesuai kategori/jenis terpilih) dan filter `$q` ke query SQL sebelum `concat()`/`sort()`/`paginate()` agar tidak memuat baris tak relevan ke memori
+  5. Type-safety agregasi `LaporanLabaRugiService`: cast hasil `sum()` untuk `omzet`, `refund`, `hppPenjualan`, dan `hppRetur` secara eksplisit ke `(int)` agar aman untuk driver SQLite maupun MySQL
+  6. Konsistensi parameter `paginate()`: seragamkan seluruh panggilan pagination bernama (seperti `kpi_page`) menggunakan array `['*']` — misalnya `paginate(10, ['*'], 'kpi_page')->withQueryString()` (bukan `null` atau string `'*'`)
+- **File lama dihapus:** `app/Services/LaporanService.php`, `LaporanPhase2BService.php`, `LaporanPihakService.php` (root); digantikan oleh class baru di namespace `App\Services\Laporan\`.
+- *Perubahan ini tidak mengubah aturan bisnis di `PROGRESS.md` atau status fase apa pun.*
+
 ---
 
 ## 6. Open Questions Bisnis
