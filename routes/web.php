@@ -32,7 +32,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('penjualan', PenjualanController::class);
     Route::resource('pembayaran-penjualan', PembayaranPenjualanController::class)
         ->except(['show', 'create', 'edit'])
-        ->names('pembayaran-penjualan');
+        ->names('pembayaran-penjualian');
 
     Route::resource('retur', ReturController::class);
 
@@ -43,6 +43,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/buku-harian', [LaporanController::class, 'bukuHarian'])->name('buku-harian');
         Route::get('/semua-transaksi', [LaporanController::class, 'semuaTransaksi'])->name('semua-transaksi');
         Route::get('/laba-rugi', [LaporanController::class, 'labaRugi'])->name('laba-rugi');
+        Route::get('/semua-pihak', [LaporanController::class, 'semuaPihak'])->name('semua-pihak');
+        Route::get('/supplier', [LaporanController::class, 'supplier'])->name('supplier');
+        Route::get('/pelanggan', [LaporanController::class, 'pelanggan'])->name('pelanggan');
+        Route::get('/stok-pakaian', [LaporanController::class, 'stokPakaian'])->name('stok-pakaian');
     });
 
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');

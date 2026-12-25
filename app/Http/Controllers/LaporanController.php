@@ -2,15 +2,21 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\LaporanPhase2BService;
-use App\Services\LaporanService;
+use App\Services\Laporan\LaporanArusKasService;
+use App\Services\Laporan\LaporanLabaRugiService;
+use App\Services\Laporan\LaporanNotaService;
+use App\Services\Laporan\LaporanPihakService;
+use App\Services\Laporan\LaporanStokService;
 use Illuminate\Http\Request;
 
 class LaporanController extends Controller
 {
     public function __construct(
-        protected LaporanService $laporanService,
-        protected LaporanPhase2BService $phase2B,
+        protected LaporanNotaService $laporanService,
+        protected LaporanArusKasService $phase2B,
+        protected LaporanLabaRugiService $labaRugi,
+        protected LaporanPihakService $laporanPihak,
+        protected LaporanStokService $laporanStok,
     ) {}
 
     public function index()
@@ -40,6 +46,26 @@ class LaporanController extends Controller
 
     public function labaRugi(Request $request)
     {
-        return view('pages.laporan.laba-rugi', $this->phase2B->labaRugi($request->query()));
+        return view('pages.laporan.laba-rugi', $this->labaRugi->labaRugi($request->query()));
+    }
+
+    public function semuaPihak(Request $request)
+    {
+        return view('pages.laporan.semua-pihak', $this->laporanPihak->semuaPihak($request->query()));
+    }
+
+    public function supplier(Request $request)
+    {
+        return view('pages.laporan.supplier', $this->laporanPihak->supplier($request->query()));
+    }
+
+    public function pelanggan(Request $request)
+    {
+        return view('pages.laporan.pelanggan', $this->laporanPihak->pelanggan($request->query()));
+    }
+
+    public function stokPakaian(Request $request)
+    {
+        return view('pages.laporan.stok-pakaian', $this->laporanStok->stokPakaian($request->query()));
     }
 }
