@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\PakaianController;
 use App\Http\Controllers\PelangganController;
@@ -7,7 +8,6 @@ use App\Http\Controllers\PembayaranPembelianController;
 use App\Http\Controllers\PembayaranPenjualanController;
 use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\PenjualanController;
-use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\ReturController;
 use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +40,9 @@ Route::middleware('auth')->group(function () {
         Route::get('/', [LaporanController::class, 'index'])->name('index');
         Route::get('/penjualan', [LaporanController::class, 'penjualan'])->name('penjualan');
         Route::get('/pembelian', [LaporanController::class, 'pembelian'])->name('pembelian');
+        Route::get('/buku-harian', [LaporanController::class, 'bukuHarian'])->name('buku-harian');
+        Route::get('/semua-transaksi', [LaporanController::class, 'semuaTransaksi'])->name('semua-transaksi');
+        Route::get('/laba-rugi', [LaporanController::class, 'labaRugi'])->name('laba-rugi');
     });
 
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
