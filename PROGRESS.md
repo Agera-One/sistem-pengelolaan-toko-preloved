@@ -211,16 +211,17 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 - Guard existing: lockForUpdate, status guard, payment delete guard, pakaian harga_beli guard, master data delete guard
 - Validasi tanggal kronologi (B2) di semua request
 
-### Phase 2A — Hub Laporan + Penjualan & Pembelian
+### Phase 2A — Hub Laporan + Penjualan & Pembelian (selesai)
 - Route `laporan.index` (hub `/laporan`) dan `laporan.penjualan`, `laporan.pembelian`
 - Service agregasi bersama untuk laporan
 - View: Hub grid kartu, Laporan Penjualan, Laporan Pembelian
 - Komponen filter toolbar, KPI cards, tabel laporan (backward-compatible)
 
-### Phase 2B — Buku Harian, Semua Transaksi, Laba Rugi
+### Phase 2B — Buku Harian, Semua Transaksi, Laba Rugi (dikerjakan)
 - Route `laporan.buku-harian`, `laporan.semua-transaksi`, `laporan.laba-rugi`
-- Service Buku Harian, Semua Transaksi, Laba Rugi
-- View: 3 sub-halaman (Laba Rugi pakai expand/collapse)
+- Service modular `LaporanPhase2BService` untuk buku kas, audit transaksi, dan rumus laba rugi yang dapat dipakai ulang Dashboard
+- View tiga sub-halaman dengan filter tanggal, reset, pagination, dan rincian laba-rugi expand/collapse
+- Hub mengaktifkan lima kartu Phase 2A/2B; tiga kartu Phase 2C tetap `Segera hadir`
 
 ### Phase 2C — Semua Pihak, Pihak, Stok Pakaian + Index
 - Route `laporan.semua-pihak`, `laporan.pihak`, `laporan.stok-pakaian`
