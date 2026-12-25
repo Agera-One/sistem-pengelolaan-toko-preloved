@@ -49,8 +49,22 @@
             </div>
         </a>
 
-        <!-- Kartu Non-aktif (Segera Hadir): 6 laporan lain -->
-        @foreach (['Laporan Buku Harian', 'Laporan Semua Transaksi', 'Laporan Laba dan Rugi', 'Laporan Semua Pihak', 'Laporan Pihak', 'Laporan Stok Pakaian'] as $label)
+        @foreach ([
+            'Laporan Buku Harian' => 'laporan.buku-harian',
+            'Laporan Semua Transaksi' => 'laporan.semua-transaksi',
+            'Laporan Laba dan Rugi' => 'laporan.laba-rugi',
+        ] as $label => $route)
+            <a href="{{ route($route) }}" class="group flex flex-col justify-between rounded-xl border border-stone-300 bg-white p-6 shadow-sm transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                <div>
+                    <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-brand/10 text-brand"><svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg></div>
+                    <h2 class="mt-4 text-lg font-semibold text-stone-900">{{ $label }}</h2>
+                    <p class="mt-1 text-stone-600">Buka rincian laporan sesuai periode yang dipilih.</p>
+                </div>
+                <div class="mt-6 text-sm font-medium text-brand">Buka laporan →</div>
+            </a>
+        @endforeach
+
+        @foreach (['Laporan Semua Pihak', 'Laporan Pihak', 'Laporan Stok Pakaian'] as $label)
             <div class="flex flex-col justify-between rounded-xl border border-stone-200 bg-stone-50 p-6 opacity-70">
                 <div>
                     <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-stone-200 text-stone-500">
