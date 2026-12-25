@@ -7,6 +7,7 @@ use App\Http\Controllers\PembayaranPembelianController;
 use App\Http\Controllers\PembayaranPenjualanController;
 use App\Http\Controllers\PembelianController;
 use App\Http\Controllers\PenjualanController;
+use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\ReturController;
 use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
@@ -34,6 +35,12 @@ Route::middleware('auth')->group(function () {
         ->names('pembayaran-penjualan');
 
     Route::resource('retur', ReturController::class);
+
+    Route::prefix('laporan')->name('laporan.')->group(function () {
+        Route::get('/', [LaporanController::class, 'index'])->name('index');
+        Route::get('/penjualan', [LaporanController::class, 'penjualan'])->name('penjualan');
+        Route::get('/pembelian', [LaporanController::class, 'pembelian'])->name('pembelian');
+    });
 
     Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 });
