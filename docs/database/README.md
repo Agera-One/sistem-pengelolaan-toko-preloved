@@ -1,8 +1,8 @@
 # Dokumentasi Skema Database — TRISTANTI PRELOVED
 
-Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+, Blade, Tailwind CSS 4, Vite 7). Setiap pakaian adalah barang unik dengan kode sendiri; alur utama: beli dari supplier → stok tersedia → jual ke pelanggan → bayar → (target) retur → laporan. Skema bersumber dari `database/migrations/`, model/enum/observer/service/request aktual; target bisnis dari `PRD.md`. DB default konfigurasi `sqlite` (`config/database.php`; PRD mengusulkan SQLite di komputer toko), sedangkan `.env` dev lokal dapat memakai MySQL — jangan baca `.env`.
+Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+, Blade, Tailwind CSS 4, Vite 7). Setiap pakaian adalah barang unik dengan kode sendiri; alur utama: beli dari supplier → stok tersedia → jual ke pelanggan → bayar → retur → laporan. Skema bersumber dari `database/migrations/`, model/enum/observer/service/request aktual; aturan bisnis final dari `PROGRESS.md` dan target bisnis dari `PRD.md`. DB default konfigurasi `sqlite` (`config/database.php`; PRD mengusulkan SQLite di komputer toko), sedangkan `.env` dev lokal dapat memakai MySQL — jangan baca `.env`.
 
-**Pemeriksaan terakhir:** 2026-12-22 — verifikasi langsung file kode + `PRD.md` (read-only, tanpa query DB).
+**Pemeriksaan terakhir:** 2026-12-29 — penyelarasan aturan snapshot `detail_retur.harga` serta status implementasi retur/laporan dengan kode aktual.
 
 ## Konvensi Global Skema
 
@@ -15,7 +15,8 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+,
 - **Kode otomatis**: `char(15)` UNIQUE, format `PREFIX-YYYYMM-0001` via `CodeGeneratorService` (prefix: `SPL` supplier, `PLG` pelanggan, `BEL` pembelian, `PAK` pakaian, `KLR` pembayaran pembelian, `JUA` penjualan, `MSK` pembayaran penjualan, `RTR` retur). Readonly, dibuat server-side. Batas 9.999/bulan belum divalidasi (4 digit `%04d`).
 - **Transaksi DB**: `PembelianService::store/update`, `PenjualanService::store/update/destroy` memakai `DB::transaction()`. Service pembayaran belum membungkus pembuatan kode + insert dalam transaksi.
 - **Enum**: `app/Enums` — `PakaianStatus` (`tersedia`,`terjual`), `KategoriPakaian` (`atasan`,`bawahan`,`terusan`,`luaran`), `PembelianStatus` & `PenjualanStatus` (`belum bayar`,`sudah bayar`), `MetodePembayaran` (`tunai`,`ewallet`,`bank`). Backing value string; jangan hardcode.
-- **Observer** (`AppServiceProvider::boot()`): `DetailPenjualanObserver` (sinkron `pakaian.status`), `PembayaranObserver` (sinkron `pembelian.status`/`penjualan.status`). Mass `insert()`/query-builder `delete()` membypass observer.
+- **Snapshot harga**: `detail_penjualan.harga_jual` menyimpan harga saat penjualan; `detail_retur.harga` adalah nominal refund per item (konsep `nominal_refund`) yang **wajib sama dengan snapshot `detail_penjualan.harga_jual`**, diisi server, tidak boleh diubah manual, dan hanya berfungsi sebagai snapshot. `retur.total_refund = Σ detail_retur.harga`. Perubahan `pakaian.harga_jual` setelahnya tidak mengubah kedua snapshot tersebut.
+- **Observer** (`AppServiceProvider::boot()`): `DetailPenjualanObserver` (sinkron `pakaian.status`), `DetailReturObserver` (sinkron `pakaian.status` saat retur dibuat/dihapus), `PembayaranObserver` (sinkron `pembelian.status`/`penjualan.status`). Mass `insert()`/query-builder `delete()` membypass observer.
 - **Search/Filter**: trait `Searchable` (`q`), `Filterable` (param sesuai `$filterable`), `HasDateRange` (`tanggal_mulai`/`tanggal_selesai`); paginate 10.
 
 ## Indeks Tabel Bisnis
@@ -23,16 +24,16 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+,
 | Tabel | Domain | Fungsi | PK | Status Kode vs PRD | File Detail |
 |---|---|---|---|---|---|
 | users | master-data | Akun owner (single-user) login | id | Sebagian — throttle 5 gagal belum ada (US-01) | `master-data.md` |
-| supplier | master-data | Data pemasok pakaian | id | Sebagian — guard hapus berelasi belum ada (US-02) | `master-data.md` |
-| pelanggan | master-data | Data pembeli (PII) | id | Sebagian — guard hapus berelasi belum ada (US-02) | `master-data.md` |
+| supplier | master-data | Data pemasok pakaian | id | Sesuai — guard hapus jika punya pembelian ada (US-02) | `master-data.md` |
+| pelanggan | master-data | Data pembeli (PII) | id | Sesuai — guard hapus jika punya penjualan ada (US-02) | `master-data.md` |
 | pembelian | inventori-pembelian | Header pembelian dari supplier | id | Sebagian — lock transaksi sudah bayar belum ada | `inventori-pembelian.md` |
-| pakaian | inventori-pembelian | Unit stok pakaian unik | id | Sebagian — validasi stok tersedia & guard hapus tersedia belum ada | `inventori-pembelian.md` |
+| pakaian | inventori-pembelian | Unit stok pakaian unik | id | Sebagian — guard hapus riwayat penjualan ada; validasi stok tersedia di `PenjualanRequest` belum ada | `inventori-pembelian.md` |
 | pembayaran_pembelian | inventori-pembelian | Pelunasan penuh 1 pembelian | id | Sesuai (UNIQUE FK, nominal terkunci, enum 3 metode) | `inventori-pembelian.md` |
 | penjualan | penjualan-pembayaran | Header penjualan ke pelanggan | id | Sebagian — lock sudah bayar & nota cetak belum ada | `penjualan-pembayaran.md` |
 | detail_penjualan | penjualan-pembayaran | Item pakaian terjual + snapshot harga | id | Sebagian — tanpa UNIQUE `(penjualan_id,pakaian_id)` | `penjualan-pembayaran.md` |
 | pembayaran_penjualan | penjualan-pembayaran | Pelunasan penuh 1 penjualan | id | Sesuai (UNIQUE FK, nominal terkunci, enum 3 metode) | `penjualan-pembayaran.md` |
-| retur | retur | Header retur/refund penjualan | id | Belum dibangun (hanya skema/model/generator RTR) | `retur.md` |
-| detail_retur | retur | Item terjual yang diretur + alasan | id | Belum dibangun; `metode_refund` NOT NULL vs PRD, tanpa UNIQUE item | `retur.md` |
+| retur | retur | Header retur/refund penjualan | id | Sudah ada — `metode_refund` nullable, UNIQUE `penjualan_id` | `retur.md` |
+| detail_retur | retur | Item terjual yang diretur + snapshot nominal refund (`harga`) + alasan | id | Sudah ada — UNIQUE `detail_penjualan_id`; `harga` tidak dapat diubah manual | `retur.md` |
 
 ## Tabel Framework Laravel (ringkas)
 
@@ -57,36 +58,36 @@ erDiagram
     penjualan ||--o{ detail_penjualan : "penjualan_id CASCADE"
     pakaian ||--o{ detail_penjualan : "pakaian_id"
     penjualan ||--o| pembayaran_penjualan : "penjualan_id UNIQUE"
-    penjualan ||--o{ retur : "penjualan_id"
+    penjualan ||--o| retur : "penjualan_id UNIQUE"
     retur ||--o{ detail_retur : "retur_id"
-    detail_penjualan ||--o{ detail_retur : "detail_penjualan_id (tanpa UNIQUE)"
+    detail_penjualan ||--o| detail_retur : "detail_penjualan_id UNIQUE"
 ```
 
 ## Rekap Discrepancies & Gap Aktual vs PRD
 
 ### Masih Aktif / Kritis
-- `PenjualanRequest` tidak memvalidasi `pakaian.status = tersedia` dan `PenjualanService` tidak `lockForUpdate` baris pakaian → **risiko pakaian terjual dua kali** (PRD temuan Kritis + risiko).
+- `PenjualanRequest` belum memvalidasi `pakaian.status = tersedia`; `PenjualanService::store()` sudah `lockForUpdate` pakaian berstatus `tersedia` tetapi belum memverifikasi jumlah baris terkunci → **risiko pakaian terjual dua kali masih ada** (PRD temuan Kritis + risiko).
 - Transaksi `sudah bayar` masih bisa di-edit/update/hapus lewat URL: tidak ada guard di `PembelianController`/`PembelianService` maupun `PenjualanController`/`PenjualanService` (PRD temuan Tinggi: harus ditolak sampai pembayaran dihapus).
 
 ### Tinggi / Sedang
-- Guard hapus master dengan pesan jelas belum ada: `SupplierController::destroy`, `PelangganController::destroy`, `PakaianController::destroy` langsung delete (FK restrict melempar error DB; `pakaian` terjual pun bisa dihapus — melanggar US-04).
-- Modul retur (US-07) belum dibangun: tidak ada controller/service/request/observer/route/view; `retur.metode_refund` NOT NULL padahal PRD: boleh kosong jika refund Rp0; tidak ada UNIQUE `detail_retur(detail_penjualan_id)` (larangan retur ganda); "COD" tidak ada di enum `MetodePembayaran`.
+- Guard hapus master dengan pesan jelas sudah ada di `SupplierController::destroy`, `PelangganController::destroy`, dan `PakaianService::destroy` (pakaian dengan riwayat penjualan/retur tidak bisa dihapus).
 - Login belum dikunci setelah 5 kali gagal (US-01; `LoginController` tanpa `RateLimiter`/throttle).
-- Laporan US-08 dan metrik Dashboard US-09 belum ada (`/dashboard` hanya sapaan + logout; route `laporan.*` belum ada).
+- Laporan US-08 dan metrik Dashboard US-09 sudah diimplementasikan (Phase 2–3); lihat `panduan-query-laporan.md`.
 - Nota penjualan cetak/unduh (US-05) belum ada.
 - Kode otomatis: `CodeGeneratorService` dipanggil di luar `DB::transaction()` pada `PembayaranPembelianService::store` & `PembayaranPenjualanService::store`; batas 9.999/bulan belum divalidasi.
-- Indeks performa belum ada (`[BELUM ADA DI SKEMA]`): `penjualan(tanggal,status)`, `pembelian(tanggal,status)`, `pembayaran_*.tanggal`, `retur(tanggal)`, `pakaian(status,kategori)`, kolom FK (`detail_penjualan`, `detail_retur`, dll). Lihat `panduan-query-laporan.md`.
+- Indeks performa utama sudah ditambahkan lewat `2026_12_25_000001_add_report_indexes_to_transaksi_tables.php` (tanggal/status transaksi, pembayaran, retur, detail penjualan/retur, status pakaian); beberapa index pelengkap (mis. `pakaian(kategori)`) belum ada. Lihat `panduan-query-laporan.md`.
 
 ### Minor
 - `detail_penjualan` tanpa UNIQUE `(penjualan_id, pakaian_id)` — keunikan hanya validasi `distinct`.
 - `sessions.user_id` tanpa FK ke `users`.
 - DB lokal yang dibuat sebelum UNIQUE ditambahkan ke migration perlu `ALTER TABLE pembayaran_pembelian ADD UNIQUE (pembelian_id)` dan `ALTER TABLE pembayaran_penjualan ADD UNIQUE (penjualan_id)` setelah cek duplikat.
 - `PembelianService::store` memakai `Pakaian::insert()` massal (bypass event; aman saat ini karena tidak ada observer pakaian).
-- `[TIDAK TERDEFINISI]` di kode/PRD: pemetaan "COD" ke enum metode pembayaran; tanggal referensi laporan (tanggal transaksi vs tanggal bayar); definisi metrik stok "diretur" bila pakaian diretur lalu terjual ulang. Lihat `panduan-query-laporan.md` & `retur.md`.
+- Keputusan final aturan bisnis ada di `PROGRESS.md`: "COD" dipetakan ke `tunai` (R6), tanggal referensi laporan (L1), dan metrik stok "Diretur" = jumlah baris `detail_retur` per `retur.tanggal` (L5). Lihat `panduan-query-laporan.md` & `retur.md`.
 
 ### Sudah Terverifikasi Sesuai / Sudah Diperbaiki
 - `PenjualanService` membuat/menghapus `detail_penjualan` per model → `DetailPenjualanObserver` sinkron `pakaian.status`; observer memakai `PakaianStatus::value`.
-- Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus.
+- Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus. Modul retur (US-07) lengkap: controller/service/request/observer/route/view, UNIQUE `retur.penjualan_id` & `detail_retur.detail_penjualan_id`, `metode_refund` nullable.
+- Snapshot `detail_retur.harga`: diisi `ReturService::createDetails()` dari `detail_penjualan.harga_jual`, tidak diterima dari input `ReturRequest`, dan dibuat ulang dari `harga_jual` saat update — hanya berfungsi sebagai snapshot nominal refund.
 - UNIQUE FK `pembayaran_pembelian.pembelian_id` & `pembayaran_penjualan.penjualan_id` ada di migration create + validasi `Rule::unique` di FormRequest.
 - `Pembelian\UpdateRequest::lockedPakaian()` memakai `PakaianStatus::TERSEDIA->value`.
 - `PakaianRequest` memvalidasi `kategori` dengan `Rule::enum(KategoriPakaian::class)`; pesan metode pembayaran sudah "tunai, e-wallet, atau bank".
