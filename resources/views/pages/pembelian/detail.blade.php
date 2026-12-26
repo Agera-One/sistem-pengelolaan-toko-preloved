@@ -4,7 +4,7 @@
 
 @section('content')
     <div>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
                 <a href="{{ route('pembelian.index') }}"
                 aria-label="Kembali ke daftar pembelian"
@@ -20,7 +20,7 @@
                 <ol class="flex items-center gap-1.5 text-stone-500">
                     <li>
                         <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,7 +28,7 @@
                         </svg>
                     </li>
                     <li>
-                        <a class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <a class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Pembelian
                         </a>
                     </li>
@@ -37,7 +37,7 @@
                     </li>
                     <li>
                         <a href="{{ route('pembelian.index') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Pembelian</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Pembelian</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
@@ -58,63 +58,6 @@
                 {{ session('success') }}
             </div>
         @endif
-
-        <div class="mt-6 flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-                <div class="mt-1 flex flex-wrap items-center gap-3">
-                    <h1 class="text-2xl font-semibold text-stone-900">{{ $pembelian->kode }}</h1>
-                    <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium {{ $pembelian->status->badgeColor() }}">
-                        <span class="h-1.5 w-1.5 rounded-full {{ $pembelian->status->dotColor() }}"></span>
-                        {{ $pembelian->status->label() }}
-                    </span>
-                </div>
-                <div class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-stone-500">
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
-                        </svg>
-                        {{ $pembelian->tanggal->translatedFormat('d F Y') }}
-                    </span>
-                    <span class="inline-flex items-center gap-1.5">
-                        <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-truck preview-icon">
-                            <path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/>
-                            <path d="M15 18H9"/>
-                            <path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/>
-                            <circle cx="17" cy="18" r="2"/>
-                            <circle cx="7" cy="18" r="2"/>
-                        </svg>
-                        {{ $pembelian->supplier->nama }}
-                    </span>
-                </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2.5 print:hidden">
-                <button type="button" onclick="window.print()"
-                        class="inline-flex h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium text-stone-900 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M6 9V3h12v6" /><rect x="3" y="9" width="18" height="9" rx="2" /><path d="M7 14h10v7H7z" />
-                    </svg>
-                    Cetak Nota
-                </button>
-
-                <a href="" class="inline-flex h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-4 font-medium text-stone-900 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 20h16" />
-                    </svg>
-                    Download
-                </a>
-
-                @if ($pembelian->status->value === 'belum bayar')
-                    <a href="{{ route('pembelian.edit', $pembelian) }}"
-                       class="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-4 font-medium text-white transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
-                        </svg>
-                        Edit
-                    </a>
-                @endif
-            </div>
-        </div>
 
         <div class="mt-6 grid items-start gap-5 lg:grid-cols-3">
             <div class="space-y-5 lg:col-span-2">
@@ -254,10 +197,7 @@
                             <div class="flex items-center justify-between border-t border-stone-200 pt-3">
                                 <dt class="text-stone-500">Metode Pembayaran</dt>
                                 <dd>
-                                    <span class="inline-flex items-center gap-1.5 rounded-md border border-stone-200 bg-stone-100 px-2.5 py-1 text-xs font-semibold text-stone-800">
-                                        {{ $pembayaran->metode_pembayaran->logo() }}
-                                        {{ $pembayaran->metode_pembayaran->label() }}
-                                    </span>
+                                    <x-metode-pembayaran-badge :metode="$pembayaran->metode_pembayaran" />
                                 </dd>
                             </div>
                         </dl>

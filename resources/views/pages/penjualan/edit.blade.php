@@ -4,10 +4,10 @@
 
 @section('content')
     <div>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
-                <a href="{{ route('pembelian.index') }}"
-                aria-label="Kembali ke daftar pembelian"
+                <a href="{{ route('penjualan.index') }}"
+                aria-label="Kembali ke daftar penjualan"
                 class="flex h-10 w-10 items-center justify-center rounded-xl border border-stone-300 bg-white text-stone-700 shadow-sm transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="m15 18-6-6 6-6" />
@@ -18,11 +18,11 @@
 
             <nav aria-label="Breadcrumb" class="order-first sm:order-last">
                 <ol class="flex items-center gap-1.5 text-stone-500">
-                    <li><a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}" class="rounded transition hover:text-link">Dashboard</a></li>
+                    <li><a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}" class="rounded hover:underline underline-offset-2 transition hover:text-link">Dashboard</a></li>
                     <li aria-hidden="true"><svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></li>
                     <li>Penjualan</li>
                     <li aria-hidden="true"><svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></li>
-                    <li><a href="{{ route('penjualan.index') }}" class="rounded transition hover:text-link">Daftar Penjualan</a></li>
+                    <li><a href="{{ route('penjualan.index') }}" class="rounded hover:underline underline-offset-2 transition hover:text-link">Daftar Penjualan</a></li>
                     <li aria-hidden="true"><svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg></li>
                     <li class="font-medium text-stone-900" aria-current="page">Edit Penjualan</li>
                 </ol>
@@ -50,7 +50,7 @@
                     <h2 class="font-semibold text-stone-900">Informasi Penjualan</h2>
                 </div>
 
-                <div class="grid gap-5 p-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div class="grid grid-cols-1 gap-5 p-4 md:grid-cols-3">
                     <div>
                         <label for="kode" class="mb-2 block text-stone-700">Kode Penjualan</label>
                         <input type="text" id="kode" value="{{ $penjualan->kode }}" readonly tabindex="-1" class="w-full cursor-default rounded-lg border border-stone-200 bg-stone-100 px-3 py-2.5 text-stone-500 focus:outline-none">
@@ -75,28 +75,22 @@
                         </select>
                         <p class="mt-1.5 hidden text-xs text-red-600" data-error-for="pelanggan_id"></p>
                     </div>
-
-                    <div>
-                        <label for="ongkir" class="mb-2 block text-stone-700">Biaya Ongkir <span class="text-red-600">*</span></label>
-                        <div data-wrap-for="ongkir"
-                             class="flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand aria-invalid:border-red-400 aria-invalid:focus-within:border-red-500 aria-invalid:focus-within:ring-red-500">
-                            <span class="text-stone-500">Rp</span>
-                            <input type="text" inputmode="numeric" id="ongkir" name="ongkir" data-money placeholder="0"
-                                   value="{{ old('ongkir', $ongkirAwal) }}" required
-                                   class="min-w-0 flex-1 border-0 bg-transparent py-2.5 text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-0">
-                        </div>
-                        <p class="mt-1.5 hidden text-xs text-red-600" data-error-for="ongkir"></p>
-                    </div>
                 </div>
             </section>
 
             <section class="rounded-xl border border-stone-300 bg-white">
-                <div class="flex items-center justify-between gap-3 border-b border-stone-300 px-4 py-3.5">
+                <header class="flex items-center justify-between gap-3 border-b border-stone-300 px-4 py-3.5">
                     <div class="flex items-center gap-3">
                         <span class="flex h-6 w-6 items-center justify-center rounded-full bg-brand text-xs font-medium text-white">2</span>
                         <h2 class="font-semibold text-stone-900">Daftar Pakaian</h2>
                     </div>
-                </div>
+
+                    <button type="button" id="btn-add-row"
+                            class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:border-brand/60 hover:bg-brand/5 hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Tambah Baris
+                    </button>
+                </header>
 
                 <div class="overflow-x-auto">
                     <table class="min-w-[1050px] w-full text-left">
@@ -147,7 +141,7 @@
                                     </td>
                                     <td class="px-2 py-2.5">
                                         <div class="flex items-center gap-2 rounded-lg border border-stone-200 bg-stone-100 px-3">
-                                            <span class="text-stone-500">Rp</span>
+                                            <span class="shrink-0 select-none text-stone-500">Rp</span>
                                             <input type="text" data-field="harga-beli" aria-label="Harga beli" readonly tabindex="-1"
                                                    value="{{ !empty($row['harga_beli']) ? format_rupiah($row['harga_beli']) : '' }}"
                                                    class="min-w-0 flex-1 cursor-default border-0 bg-transparent py-2.5 text-stone-500 focus:outline-none focus:ring-0">
@@ -156,8 +150,8 @@
                                     <td class="px-2 py-2.5">
                                         <div @error('items.'.$row['index'].'.harga_jual') aria-invalid="true" @enderror
                                              class="flex items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 focus-within:border-brand focus-within:ring-1 focus-within:ring-brand aria-invalid:border-red-400 aria-invalid:focus-within:border-red-500 aria-invalid:focus-within:ring-red-500">
-                                            <span class="text-stone-500">Rp</span>
-                                            <input placeholder="0" type="text" inputmode="numeric" autocomplete="off" data-money
+                                            <span class="shrink-0 select-none text-stone-500">Rp</span>
+                                            <input placeholder="0" type="text" inputmode="numeric" autocomplete="off" data-money data-max="999999999" maxlength="11"
                                                    name="items[{{ $row['index'] }}][harga_jual]" data-field="harga-jual" aria-label="Harga jual"
                                                    value="{{ $row['harga_jual'] }}"
                                                    @error('items.'.$row['index'].'.harga_jual') aria-invalid="true" @enderror
@@ -180,37 +174,30 @@
                 </div>
 
                 <p id="item-error" class="hidden border-t border-stone-300 px-4 py-2.5 text-sm text-red-600" role="alert"></p>
-
-                <div class="flex flex-col gap-5 rounded-b-xl border-t border-stone-300 bg-stone-50/60 p-4 sm:flex-row sm:items-end sm:justify-between">
-                    <button type="button" id="btn-add-row"
-                            class="inline-flex w-fit items-center gap-2 rounded-lg border border-dashed border-stone-400 bg-white px-3.5 py-2 text-stone-700 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                        Tambah Baris
-                    </button>
-
-                    <div class="flex flex-col gap-4 sm:items-end">
-                        <dl class="grid grid-cols-[auto_auto] gap-x-10 gap-y-1.5">
-                            <dt class="text-stone-600">Subtotal</dt>
-                            <dd id="sum-subtotal" class="text-right font-semibold text-stone-900">Rp0</dd>
-                            <dt class="text-stone-600">Ongkir</dt>
-                            <dd id="sum-ongkir" class="text-right font-semibold text-stone-900">Rp0</dd>
-                            <dt class="font-semibold text-stone-900">Total</dt>
-                            <dd id="sum-total" class="text-right text-lg font-bold text-stone-900">Rp0</dd>
-                        </dl>
-
-                        <div class="flex gap-2.5">
-                            <a href="{{ route('penjualan.index') }}"
-                               class="rounded-lg border border-stone-300 bg-white px-5 py-2 text-center font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                                Batal
-                            </a>
-                            <button type="submit" id="btn-simpan"
-                                    class="rounded-lg bg-brand px-5 py-2 font-medium text-white transition hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
-                                Simpan
-                            </button>
-                        </div>
-                    </div>
-                </div>
             </section>
+
+            @php
+                $barisTerisi = collect($rows)->filter(fn ($row) => empty($row['template']) && filled($row['pakaian_id'] ?? null));
+                $ringkasanJumlah = $barisTerisi->count();
+                $ringkasanSubtotal = $barisTerisi->sum(fn ($row) => (int) preg_replace('/\D+/', '', (string) ($row['harga_jual'] ?? '')));
+            @endphp
+
+            <x-ringkasan-biaya-penjualan :subtotal="$ringkasanSubtotal" :jumlah-barang="$ringkasanJumlah" :ongkir="$ongkirAwal" />
+
+            <div class="flex justify-end gap-2">
+                <a href="{{ route('penjualan.index') }}"
+                   class="rounded-lg border border-stone-300 bg-white px-5 py-2 text-center font-medium text-stone-700 transition hover:bg-stone-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    Batal
+                </a>
+                <button type="submit" id="btn-simpan"
+                        class="rounded-lg bg-brand px-5 py-2 font-medium text-white transition hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:opacity-60">
+                    Simpan
+                </button>
+            </div>
         </form>
     </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/penjualan.js')
+@endpush

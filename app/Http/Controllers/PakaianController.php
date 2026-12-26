@@ -1,10 +1,12 @@
 <?php
+
 namespace App\Http\Controllers;
 
+use App\Http\Requests\PakaianRequest;
 use App\Models\Pakaian;
 use App\Services\PakaianService;
 use Illuminate\Http\Request;
-use App\Http\Requests\PakaianRequest;
+use Illuminate\Validation\ValidationException;
 
 class PakaianController extends Controller
 {
@@ -16,12 +18,18 @@ class PakaianController extends Controller
     public function update(PakaianRequest $request, Pakaian $pakaian)
     {
         $pakaian->update($request->validated());
+
         return redirect()->route('pakaian.index')->with('success', 'Data pakaian berhasil di perbarui');
     }
 
-    public function destroy(Pakaian $pakaian)
+    public function destroy(Pakaian $pakaian, PakaianService $pakaianService)
     {
-        $pakaian->delete();
-        return redirect()->route('pakaian.index')->with('success', 'Data pakaian berhasil di hapus');
+        try {
+            $pakaianService->destroy($pakaian);
+
+            return redirect()->route('pakaian.index')->with('success', 'Data pakaian berhasil di hapus');
+        } catch (ValidationException $e) {
+            return redirect()->route('pakaian.index')->withErrors($e->errors());
+        }
     }
 }

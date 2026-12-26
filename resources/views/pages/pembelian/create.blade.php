@@ -4,7 +4,7 @@
 
 @section('content')
     <div>
-        <div class="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex items-center gap-3">
                 <a href="{{ route('pembelian.index') }}"
                 aria-label="Kembali ke daftar pembelian"
@@ -20,7 +20,7 @@
                 <ol class="flex items-center gap-1.5 text-stone-500">
                     <li>
                         <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Dashboard</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -28,7 +28,7 @@
                         </svg>
                     </li>
                     <li>
-                        <a class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <a class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Pembelian
                         </a>
                     </li>
@@ -37,7 +37,7 @@
                     </li>
                     <li>
                         <a href="{{ route('pembelian.index') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Pembelian</a>
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">Daftar Pembelian</a>
                     </li>
                     <li aria-hidden="true">
                         <svg class="h-4 w-4 text-stone-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6" /></svg>
@@ -105,15 +105,14 @@
             </section>
 
             <section class="overflow-hidden rounded-xl border border-stone-300 bg-white">
-                <header class="flex items-center justify-between border-b border-stone-300 px-4 py-3.5">
-                    <div class="flex items-center gap-3">
-                        <h2 class="font-semibold text-stone-900">Daftar Pakaian</h2>
-                    </div>
+                <header class="flex items-center justify-between gap-3 border-b border-stone-300 px-4 py-3.5">
+                    <h2 class="font-semibold text-stone-900">Daftar Pakaian</h2>
 
-                    <div class="flex items-center gap-2 rounded-lg bg-stone-100 px-3 py-1.5 text-sm">
-                        <span class="font-medium text-stone-500">Total Harga Beli:</span>
-                        <span id="total-footer" class="text-base font-bold tracking-tight text-stone-900">Rp0</span>
-                    </div>
+                    <button type="button" id="btn-add-row"
+                            class="inline-flex min-h-11 items-center gap-2 rounded-lg border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-700 shadow-sm transition hover:border-brand/60 hover:bg-brand/5 hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Tambah Baris
+                    </button>
                 </header>
 
                 <div class="overflow-x-auto">
@@ -257,28 +256,30 @@
                     </tr>
                 </template>
 
-                <div class="flex items-center justify-between border-t border-stone-300 bg-stone-50 px-4 py-3.5">
-                    <div>
-                        <button type="button" id="btn-add-row"
-                                class="inline-flex items-center gap-2 rounded-lg border border-dashed border-stone-400 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 transition hover:border-brand hover:bg-brand/5 hover:text-brand focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                            Tambah Baris
-                        </button>
-                        <p id="items-error" class="mt-1 text-xs text-red-600" hidden></p>
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <a href="{{ route('pembelian.index') }}"
-                           class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                            Batal
-                        </a>
-                        <button type="submit" id="btn-submit"
-                                class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
-                            Simpan
-                        </button>
-                    </div>
-                </div>
+                <p id="items-error" class="border-t border-stone-200 px-4 py-2.5 text-sm text-red-600" hidden></p>
             </section>
+
+            @php
+                $ringkasanSubtotal = collect(old('items', []))
+                    ->sum(fn ($item) => (int) preg_replace('/\D+/', '', (string) ($item['harga_beli'] ?? '')));
+            @endphp
+
+            <x-ringkasan-biaya-pembelian :subtotal="$ringkasanSubtotal" />
+
+            <div class="flex justify-end gap-2">
+                <a href="{{ route('pembelian.index') }}"
+                   class="rounded-lg border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 transition hover:bg-stone-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                    Batal
+                </a>
+                <button type="submit" id="btn-submit"
+                        class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60">
+                    Simpan
+                </button>
+            </div>
         </form>
     </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/pembelian.js')
+@endpush

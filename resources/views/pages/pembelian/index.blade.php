@@ -13,7 +13,7 @@
                 <ol class="flex items-center gap-1.5 text-stone-500">
                     <li>
                         <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Dashboard
                         </a>
                     </li>
@@ -23,7 +23,7 @@
                         </svg>
                     </li>
                     <li>
-                        <a class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <a class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Pembelian
                         </a>
                     </li>
@@ -239,3 +239,7 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/daterange.js')
+@endpush

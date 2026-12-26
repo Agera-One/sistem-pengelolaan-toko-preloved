@@ -13,7 +13,7 @@
                 <ol class="flex items-center gap-1.5 text-stone-500">
                     <li>
                         <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}"
-                           class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                           class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Dashboard
                         </a>
                     </li>
@@ -23,7 +23,7 @@
                         </svg>
                     </li>
                     <li>
-                        <a class="rounded transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                        <a class="rounded hover:underline underline-offset-2 transition hover:text-link focus:outline-none focus-visible:ring-2 focus-visible:ring-brand">
                             Penjualan
                         </a>
                     </li>
@@ -129,7 +129,9 @@
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-3.5 font-medium text-stone-900">
+                                    <a href="{{ route('penjualan.show', $p->penjualan_id) }}" class="font-medium text-stone-700 underline focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-brand/50">
                                     {{ $p->penjualan->kode }}
+                                    </a>
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-3.5 text-stone-700">
@@ -141,7 +143,7 @@
                                 </td>
 
                                 <td class="whitespace-nowrap px-4 py-3.5 text-stone-700">
-                                    {{ $p->metode_pembayaran->label() }}
+                                    <x-metode-pembayaran-badge :metode="$p->metode_pembayaran" />
                                 </td>
 
                                 <td class="px-4 py-3.5 text-center">
@@ -159,7 +161,7 @@
                                     </button>
 
                                     <div id="menu-pembayaran-{{ $p->getKey() }}" role="menu" hidden class="fixed z-50 w-44 rounded-lg border border-stone-300 bg-white p-1 text-left shadow-lg">
-                                        <button type="button" role="menuitem" data-pembayaran-detail data-pembayaran="{{ json_encode($p->payload) }}" class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-stone-700 transition hover:bg-brand/10 hover:text-brand focus:bg-brand/10 focus:outline-none">
+                                        <button type="button" role="menuitem" data-pembayaran-detail data-pembayaran='{{ json_encode($p->payload) }}' class="flex w-full items-center gap-2.5 rounded-md px-3 py-2 text-stone-700 transition hover:bg-brand/10 hover:text-brand focus:bg-brand/10 focus:outline-none">
                                             <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                 <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
                                                 <circle cx="12" cy="12" r="3" />
@@ -327,12 +329,25 @@
                         </div>
 
                         <div>
-                            <span class="mb-1.5 block font-medium text-stone-700">Metode Pembayaran <span class="text-red-600">*</span></label>
-                            <div data-wrap-for="metode_pembayaran" class="grid grid-cols-2 gap-2">
+                            <div class="mb-2 flex items-center justify-between gap-3">
+                                <span class="font-medium text-stone-700">Metode Pembayaran <span class="text-red-600">*</span></span>
+                                <span class="text-xs text-stone-500">Pilih satu</span>
+                            </div>
+                            <div data-wrap-for="metode_pembayaran" class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                                 @foreach ($metode as $m)
-                                    <label class="cursor-pointer">
+                                    <label class="group cursor-pointer">
                                         <input type="radio" name="metode_pembayaran" value="{{ $m->value }}" class="peer sr-only">
-                                        <span class="block rounded-lg border border-stone-300 px-2 py-2.5 text-center text-sm text-stone-700 peer-checked:border-brand peer-checked:bg-brand/10 peer-checked:font-semibold peer-checked:text-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand/25">{{ $m->label() }}</span>
+                                        <div class="flex items-center justify-start gap-2.5 rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-left text-stone-700 transition-all hover:border-stone-300 hover:bg-stone-50 peer-checked:border-brand peer-checked:bg-[#F2F5EB] peer-checked:text-stone-900 peer-checked:ring-2 peer-checked:ring-brand/15 peer-checked:hover:border-brand peer-checked:hover:bg-[#F2F5EB] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-brand/50">
+                                            <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-[#EFEFE9] text-stone-600 transition-colors group-has-[:checked]:bg-brand group-has-[:checked]:text-white [&>svg]:size-4">
+                                                {{ $m->logo() }}
+                                            </span>
+                                            <span class="whitespace-nowrap text-sm font-medium group-has-[:checked]:font-semibold">{{ $m->label() }}</span>
+                                            <span class="ml-auto hidden size-5 shrink-0 items-center justify-center rounded-full bg-brand text-white group-has-[:checked]:flex" aria-hidden="true">
+                                                <svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                                                    <path d="m5 12 5 5L20 7" />
+                                                </svg>
+                                            </span>
+                                        </div>
                                     </label>
                                 @endforeach
                             </div>
@@ -370,23 +385,27 @@
             <div class="takik takik-atas-bawah relative bg-white px-6 py-3">
                 <div class="absolute inset-x-6 top-0 border-t-2 border-dashed border-stone-300"></div>
                 <dl class="text-sm">
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Kode Pembayaran</dt><dd id="d-kode-bayar" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Tanggal</dt><dd id="d-tanggal" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Metode Pembayaran</dt><dd id="d-metode" class="text-right font-medium text-stone-900"></dd></div>
-                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Nama Pelanggan</dt><dd id="d-pelanggan" class="text-right font-medium text-stone-900"></dd></div>
+                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Metode</dt><dd id="d-metode" class="text-right font-medium text-stone-900"></dd></div>
+                    <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Pelanggan</dt><dd id="d-pelanggan" class="text-right font-medium text-stone-900"></dd></div>
                     <div class="flex justify-between gap-4 py-2.5"><dt class="text-stone-500">Kode Penjualan</dt><dd id="d-kode-jual" class="text-right font-medium text-stone-900"></dd></div>
                 </dl>
             </div>
 
-            <div class="takik takik-atas relative rounded-b-2xl bg-white px-6 pb-6 pt-6 text-center">
+            <div class="takik takik-atas relative rounded-b-2xl bg-white px-6 pb-6 pt-4 text-center">
                 <div class="absolute inset-x-6 top-0 border-t-2 border-dashed border-stone-300"></div>
-                <p class="text-stone-500">Simpan resi ini sebagai bukti pembayaran</p>
-                <p class="mt-3 font-bold text-stone-900">TRISTANTI STORE</p>
+                <p class="mt-1 font-bold text-stone-900">TRISTANTI STORE</p>
             </div>
         </div>
     </div>
 @endsection
 
+@push('styles')
+    @vite('resources/css/pembayaran.css')
+@endpush
+
 @push('scripts')
-    @vite('resources/js/pembayaran.js')
+    @vite([
+        'resources/js/daterange.js',
+        'resources/js/pembayaran.js',
+    ])
 @endpush

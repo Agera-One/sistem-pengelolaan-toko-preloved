@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Enums\PakaianStatus;
 use App\Enums\PenjualanStatus;
-use App\Models\Pakaian;
 use App\Models\DetailPenjualan;
+use App\Models\Pakaian;
 use App\Models\Pelanggan;
 use App\Models\Penjualan;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PenjualanService
 {
@@ -29,7 +30,19 @@ class PenjualanService
                 ->paginate(10)
                 ->withQueryString(),
             'pelanggan' => Pelanggan::orderBy('nama')->get(),
-            'statuses'  => PenjualanStatus::cases(),
+            'statuses' => PenjualanStatus::cases(),
+        ];
+    }
+
+    public function show(Penjualan $penjualan): array
+    {
+        $sudahBayar = $penjualan->status->value === 'sudah bayar';
+        $pembayaran = $sudahBayar ? $penjualan->pembayaran : null;
+
+        return [
+            'penjualan' => $penjualan,
+            'sudahBayar' => $sudahBayar,
+            'pembayaran' => $pembayaran,
         ];
     }
 
@@ -40,23 +53,30 @@ class PenjualanService
             ->get();
 
         return array_merge($this->dataForm($pakaian), [
-            'kode'      => $this->codeGenerator->penjualan(),
+            'kode' => $this->codeGenerator->penjualan(),
             'pelanggan' => Pelanggan::orderBy('nama')->get(),
         ]);
     }
 
-
     public function store(array $data, int $userId): Penjualan
     {
         return DB::transaction(function () use ($data, $userId) {
-            $items  = collect($data['items']);
+            $items = collect($data['items']);
             $totals = $this->hitungTotal($items, $data['ongkir']);
 
+            $pakaianIds = $items->pluck('pakaian_id')->map(fn ($id) => (int) $id)->unique()->all();
+
+            Pakaian::query()
+                ->whereIn('id', $pakaianIds)
+                ->where('status', PakaianStatus::TERSEDIA->value)
+                ->lockForUpdate()
+                ->get();
+
             $penjualan = Penjualan::forceCreate([
-                'tanggal'      => $data['tanggal'],
-                'kode'         => $this->codeGenerator->penjualan(),
+                'tanggal' => $data['tanggal'],
+                'kode' => $this->codeGenerator->penjualan(),
                 'pelanggan_id' => $data['pelanggan_id'],
-                'user_id'      => $userId,
+                'user_id' => $userId,
             ] + $totals);
 
             $this->simpanDetail($penjualan, $items);
@@ -76,7 +96,7 @@ class PenjualanService
             ->where('penjualan_id', $penjualan->getKey())
             ->get(['pakaian_id', 'harga_jual'])
             ->map(fn ($row) => [
-                'pakaian_id'  => $row->pakaian_id,
+                'pakaian_id' => $row->pakaian_id,
                 'harga_jual' => (int) $row->harga_jual,
             ])
             ->all();
@@ -84,26 +104,26 @@ class PenjualanService
         $ongkir = (int) $penjualan->ongkir;
 
         return array_merge($this->dataForm($pakaian, $items), [
-            'penjualan'   => $penjualan,
-            'pelanggan'   => Pelanggan::orderBy('nama')->get(),
-            'tanggal'     => Carbon::parse($penjualan->tanggal)->toDateString(),
+            'penjualan' => $penjualan,
+            'pelanggan' => Pelanggan::orderBy('nama')->get(),
+            'tanggal' => Carbon::parse($penjualan->tanggal)->toDateString(),
             'pelangganId' => $penjualan->pelanggan_id,
-            'ongkirAwal'  => $ongkir > 0 ? number_format($ongkir, 0, ',', '.') : '',
+            'ongkirAwal' => $ongkir > 0 ? number_format($ongkir, 0, ',', '.') : '',
         ]);
     }
 
     public function update(Penjualan $penjualan, array $data): Penjualan
     {
         return DB::transaction(function () use ($penjualan, $data) {
-            $items  = collect($data['items']);
+            $items = collect($data['items']);
             $totals = $this->hitungTotal($items, $data['ongkir']);
 
             $penjualan->forceFill([
-                'tanggal'      => $data['tanggal'],
+                'tanggal' => $data['tanggal'],
                 'pelanggan_id' => $data['pelanggan_id'],
             ] + $totals)->save();
 
-            DetailPenjualan::where('penjualan_id', $penjualan->getKey())->delete();
+            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
 
             $this->simpanDetail($penjualan, $items);
 
@@ -113,8 +133,14 @@ class PenjualanService
 
     public function destroy(Penjualan $penjualan)
     {
+        if ($penjualan->retur()->exists()) {
+            throw ValidationException::withMessages([
+                'penjualan' => 'Penjualan ini tidak dapat dihapus karena sudah ada retur yang terkait.',
+            ]);
+        }
+
         DB::transaction(function () use ($penjualan) {
-            $penjualan->detailPenjualan()->delete();
+            $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
             $penjualan->delete();
         });
     }
@@ -122,29 +148,28 @@ class PenjualanService
     protected function hitungTotal(Collection $items, $ongkir): array
     {
         $subtotal = $items->sum('harga_jual');
-        $ongkir   = (int) $ongkir;
+        $ongkir = (int) $ongkir;
 
         return [
             'subtotal' => $subtotal,
-            'ongkir'   => $ongkir,
-            'total'    => $subtotal + $ongkir,
+            'ongkir' => $ongkir,
+            'total' => $subtotal + $ongkir,
         ];
     }
 
     protected function simpanDetail(Penjualan $penjualan, Collection $items): void
     {
-        $detailData = $items->map(fn ($item) => [
-            'penjualan_id' => $penjualan->getKey(),
-            'pakaian_id'   => $item['pakaian_id'],
-            'harga_jual'   => $item['harga_jual'],
-        ])->toArray();
-
-        DetailPenjualan::insert($detailData);
+        foreach ($items as $item) {
+            $penjualan->detailPenjualan()->create([
+                'pakaian_id' => $item['pakaian_id'],
+                'harga_jual' => $item['harga_jual'],
+            ]);
+        }
     }
 
     protected function dataForm(Collection $pakaian, array $items = []): array
     {
-        $angka      = fn ($v) => $v === null || $v === '' ? '' : (float) $v;
+        $angka = fn ($v) => $v === null || $v === '' ? '' : (float) $v;
         $pakaianById = $pakaian->keyBy(fn ($b) => $b->getKey());
 
         $buatBaris = function ($index, array $item, bool $template = false) use ($pakaianById, $angka): array {
@@ -157,12 +182,12 @@ class PenjualanService
             }
 
             return [
-                'index'      => $index,
-                'template'   => $template,
+                'index' => $index,
+                'template' => $template,
                 'pakaian_id' => $pakaianId,
-                'kategori'   => $selected?->kategori?->value,
-                'lingkar'    => $selected ? $angka($selected->lingkar) : '',
-                'panjang'    => $selected ? $angka($selected->panjang) : '',
+                'kategori' => $selected?->kategori?->value,
+                'lingkar' => $selected ? $angka($selected->lingkar) : '',
+                'panjang' => $selected ? $angka($selected->panjang) : '',
                 'harga_beli' => $selected ? (int) $selected->harga_beli : null,
                 'harga_jual' => blank($harga)
                     ? ''
@@ -180,19 +205,19 @@ class PenjualanService
         $rows[] = $buatBaris('__INDEX__', [], true);
 
         return [
-            'rows'           => $rows,
+            'rows' => $rows,
             'pakaianOptions' => $pakaian->map(fn ($b) => [
-                'id'         => $b->getKey(),
-                'label'      => "{$b->kode} — {$b->nama}",
-                'kategori'   => $b->kategori?->value,
-                'lingkar'    => $angka($b->lingkar),
-                'panjang'    => $angka($b->panjang),
+                'id' => $b->getKey(),
+                'label' => "{$b->kode} — {$b->nama}",
+                'kategori' => $b->kategori?->value,
+                'lingkar' => $angka($b->lingkar),
+                'panjang' => $angka($b->panjang),
                 'harga_jual' => (int) $b->harga_jual,
                 'harga_beli' => (int) $b->harga_beli,
             ])->values()->all(),
-            'tanggal'     => now()->toDateString(),
+            'tanggal' => now()->toDateString(),
             'pelangganId' => null,
-            'ongkirAwal'  => '',
+            'ongkirAwal' => '',
         ];
     }
 }

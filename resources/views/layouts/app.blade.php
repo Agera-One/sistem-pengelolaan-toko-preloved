@@ -8,18 +8,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Beranda') - {{ $storeName }}</title>
 
-    @vite([
-        'resources/css/app.css',
-        'resources/css/pembayaran.css',
-        'resources/js/sidebar.js',
-        'resources/js/modal.js',
-        'resources/js/dropdown.js',
-        'resources/js/daterange.js',
-        'resources/js/money-input.js',
-        'resources/js/pembelian.js',
-        'resources/js/pembayaran.js',
-        'resources/js/penjualan.js',
-    ])
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @stack('styles')
 </head>
 
 <body class="min-h-screen bg-background antialiased">
@@ -48,5 +38,6 @@
         </main>
     </div>
 
+    @stack('scripts')
 </body>
 </html>

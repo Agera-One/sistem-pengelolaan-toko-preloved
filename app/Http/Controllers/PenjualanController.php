@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Penjualan;
-use Illuminate\Http\Request;
 use App\Http\Requests\PenjualanRequest;
+use App\Models\Penjualan;
 use App\Services\PenjualanService;
+use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class PenjualanController extends Controller
 {
@@ -18,7 +19,7 @@ class PenjualanController extends Controller
 
     public function show(Penjualan $penjualan)
     {
-        return view('pages.penjualan.detail', compact('penjualan'));
+        return view('pages.penjualan.detail', $this->penjualanService->show($penjualan));
     }
 
     public function create()
@@ -29,6 +30,7 @@ class PenjualanController extends Controller
     public function store(PenjualanRequest $request)
     {
         $this->penjualanService->store($request->validated(), auth()->id());
+
         return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di tambahkan');
     }
 
@@ -40,12 +42,18 @@ class PenjualanController extends Controller
     public function update(PenjualanRequest $request, Penjualan $penjualan)
     {
         $this->penjualanService->update($penjualan, $request->validated());
-        return redirect()->route('penjualan.index')->with('success', "Data penjualan berhasil di perbarui");
+
+        return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di perbarui');
     }
 
     public function destroy(Penjualan $penjualan)
     {
-        $this->penjualanService->destroy($penjualan);
-        return redirect()->route('penjualan.index')->with('success', "Data penjualan berhasil di hapus");
+        try {
+            $this->penjualanService->destroy($penjualan);
+
+            return redirect()->route('penjualan.index')->with('success', 'Data penjualan berhasil di hapus');
+        } catch (ValidationException $e) {
+            return redirect()->route('penjualan.index')->withErrors($e->errors());
+        }
     }
 }

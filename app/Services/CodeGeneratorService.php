@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Pakaian;
+use App\Models\Retur;
 use App\Models\Supplier;
 use App\Models\Pelanggan;
 use App\Models\Pembelian;
@@ -72,5 +73,10 @@ class CodeGeneratorService
     public function pembayaranPenjualan()
     {
         return $this->generate(new PembayaranPenjualan(), 'kode', 'MSK');
+    }
+
+    public function retur()
+    {
+        return $this->generate(new Retur(), 'kode', 'RTR');
     }
 }

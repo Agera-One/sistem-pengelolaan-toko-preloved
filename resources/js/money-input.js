@@ -7,6 +7,7 @@
  *        <script src="/js/money-input.js"></script>
  *   2. Pada input, cukup tambahkan atribut data-money:
  *        <input type="text" inputmode="numeric" name="harga_beli" data-money>
+ *      Tambahkan data-max="999999999" untuk membatasi nilai maksimum.
  *      Input yang ditambahkan dinamis (template/row baru) juga otomatis ikut terformat.
  *
  * Helper yang tersedia lewat window.MoneyInput:
@@ -44,11 +45,26 @@
         return 'Rp' + (Number(value) || 0).toLocaleString('id-ID');
     }
 
+    function maxOf(el) {
+        if (!el || !el.getAttribute) return '';
+        return digits(el.getAttribute('data-max'));
+    }
+
+    function clamp(value, max) {
+        if (!max) return digits(value);
+
+        var normalized = digits(value).replace(/^0+(?=\d)/, '');
+        if (normalized.length > max.length) return max;
+        if (normalized.length === max.length && normalized > max) return max;
+        return normalized;
+    }
+
     function apply(el) {
         if (!el) return;
 
         var before = el.value;
-        var after = format(before);
+        var max = maxOf(el);
+        var after = format(max ? clamp(before, max) : before);
         if (before === after) return;
 
         var caret = el.selectionStart;
@@ -86,6 +102,24 @@
         if (e.target && e.target.matches && e.target.matches(SELECTOR)) {
             apply(e.target);
         }
+    });
+
+    document.addEventListener('paste', function (e) {
+        var el = e.target;
+        if (!el || !el.matches || !el.matches(SELECTOR) || !maxOf(el)) return;
+
+        var clipboard = e.clipboardData || global.clipboardData;
+        if (!clipboard) return;
+
+        var pasted = clipboard.getData('text');
+        if (!pasted) return;
+
+        e.preventDefault();
+        var start = el.selectionStart == null ? el.value.length : el.selectionStart;
+        var end = el.selectionEnd == null ? start : el.selectionEnd;
+        el.value = el.value.slice(0, start) + pasted + el.value.slice(end);
+        apply(el);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     document.addEventListener('submit', function (e) {

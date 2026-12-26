@@ -16,12 +16,7 @@ class Pelanggan extends Model
         'kode',
         'nama',
         'nomor_telepon',
-        'provinsi',
-        'kabupaten_kota',
-        'kecamatan',
-        'kelurahan',
         'alamat',
-        'kode_pos',
     ];
 
     protected $table = 'pelanggan';

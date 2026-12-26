@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\KategoriBarang;
 use App\Models\Pembelian;
-use App\Models\Supplier;
 use Illuminate\Http\Request;
 use App\Http\Requests\Pembelian\StoreRequest;
 use App\Http\Requests\Pembelian\UpdateRequest;
@@ -48,6 +46,10 @@ class PembelianController extends Controller
 
     public function destroy(Pembelian $pembelian)
     {
+        if ($pembelian->pakaian()->exists() || $pembelian->pembayaran()->exists()) {
+            return redirect()->route('pembelian.index')->with('error', 'Pembelian tidak dapat dihapus karena masih memiliki pakaian atau pembayaran.');
+        }
+
         $pembelian->delete();
         return redirect()->route('pembelian.index');
     }

@@ -11,7 +11,7 @@ class DetailPenjualanObserver
     public function created(DetailPenjualan $detailPenjualan): void
     {
         $detailPenjualan->pakaian()->update([
-            'status' => PakaianStatus::TERJUAL
+            'status' => PakaianStatus::TERJUAL->value,
         ]);
     }
 
@@ -22,12 +22,12 @@ class DetailPenjualanObserver
 
             if ($pakaianLamaId) {
                 Pakaian::where('id', $pakaianLamaId)->update([
-                    'status' => 'tersedia',
+                    'status' => PakaianStatus::TERSEDIA->value,
                 ]);
             }
 
             $detailPenjualan->pakaian->update([
-                'status' => 'terjual',
+                'status' => PakaianStatus::TERJUAL->value,
             ]);
         }
     }
@@ -35,7 +35,7 @@ class DetailPenjualanObserver
     public function deleted(DetailPenjualan $detailPenjualan): void
     {
         $detailPenjualan->pakaian()->update([
-            'status' => PakaianStatus::TERSEDIA
+            'status' => PakaianStatus::TERSEDIA->value,
         ]);
     }
 }
