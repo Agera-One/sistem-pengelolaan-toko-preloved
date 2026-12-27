@@ -29,7 +29,7 @@ Fungsi: header transaksi pembelian pakaian dari supplier.
 | created_at, updated_at | timestamp | yes | null | - | |
 
 - **Relasi**: `supplier_id -> supplier.id` (N—1, restrict); `user_id -> users.id` (N—1, restrict); `pembelian.id` 1—1 `pembayaran_pembelian.pembelian_id` (`hasOne`); `pembelian.id` 1—N `pakaian.pembelian_id` (`hasMany`).
-- **Constraints & Indexes**: UNIQUE `kode`. Tidak ada index `tanggal`, `status`, `supplier_id` (FK tidak otomatis terindeks di SQLite) — `[BELUM ADA DI SKEMA]`; PRD meminta indeks pada tanggal & status.
+- **Constraints & Indexes**: UNIQUE `kode`. Index `idx_pembelian_tanggal`, `idx_pembelian_status`, `idx_pembelian_supplier_id`, `idx_pembelian_tanggal_status` ada di `2026_12_25_000001_add_report_indexes_to_transaksi_tables.php`; `user_id` belum terindeks.
 - **Enum `PembelianStatus`**: `belum bayar`, `sudah bayar` (`label()`, `badgeColor()`, `dotColor()`).
 - **State transition**: `belum bayar` (default saat create) -> `sudah bayar` saat `pembayaran_pembelian` dibuat/diubah punya target; kembali `belum bayar` saat pembayaran dihapus (`PembayaranObserver`). Jangan set manual.
 - **Kode otomatis**: `CodeGeneratorService::pembelian()` prefix `BEL`, dipanggil di dalam `DB::transaction()` pada `PembelianService::store`.
@@ -52,7 +52,7 @@ Fungsi: pelunasan penuh satu transaksi pembelian (maksimal satu pembayaran per p
 | created_at, updated_at | timestamp | yes | null | - | |
 
 - **Relasi**: `pembelian_id -> pembelian.id` (N—1 unik/1—1, restrict; `belongsTo pembelian`).
-- **Constraints & Indexes**: UNIQUE `pembelian_id`, UNIQUE `kode`. Tidak ada index `tanggal`/`metode_pembayaran` — `[BELUM ADA DI SKEMA]`.
+- **Constraints & Indexes**: UNIQUE `pembelian_id`, UNIQUE `kode`. Index `idx_pembayaran_pembelian_tanggal` dan `idx_pembayaran_pembelian_pembelian_id` ada; `metode_pembayaran` belum terindeks.
 - **Enum `MetodePembayaran`**: `tunai`, `ewallet`, `bank` (label: Tunai, E-Wallet, Bank). Validasi request `in:tunai,ewallet,bank`.
 - **Kode otomatis**: `CodeGeneratorService::pembayaranPembelian()` prefix `KLR`; dipanggil di `PembayaranPembelianService::store` **di luar `DB::transaction()`** — `[GAP PRD]` (risiko race kode; UNIQUE sebagai pengaman akhir).
 - **Aturan bisnis (aktual)**: pembayaran selalu lunas — `nominal` diisi server-side dari `pembelian.total` (input nominal tidak diterima); FormRequest menolak `pembelian_id` duplikat (`Rule::unique` dengan `ignore` saat update). Form hanya menawarkan pembelian `belum bayar`. Hapus pembayaran -> observer mengembalikan status `belum bayar`.
@@ -72,19 +72,19 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 | lingkar | int unsigned | no | - | - | |
 | panjang | int unsigned | no | - | - | |
 | kategori | varchar(255) | no | - | - | cast enum `KategoriPakaian` |
-| harga_beli | int unsigned | no | - | - | modal |
-| harga_jual | int unsigned | no | - | - | harga jual default |
+| harga_beli | int unsigned | no | - | - | modal; nilai saat ini dipakai HPP laporan (tidak ada snapshot modal) |
+| harga_jual | int unsigned | no | - | - | harga jual default; perubahan di sini tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.harga` |
 | status | varchar(255) | no | `'tersedia'` | - | cast enum `PakaianStatus` |
 | created_at, updated_at | timestamp | yes | null | - | |
 
 - **Relasi**: `pembelian_id -> pembelian.id` (N—1, restrict); `pakaian.id` 1—N `detail_penjualan.pakaian_id` (restrict); `belongsToMany Penjualan` via `detail_penjualan` pivot `harga_jual`.
-- **Constraints & Indexes**: UNIQUE `kode`. Tidak ada index `status`, `kategori`, `pembelian_id`, `nama` — `[BELUM ADA DI SKEMA]`; PRD target 10.000 pakaian butuh index `status` & `kategori` (dan `nama` bila pencarian LIKE prefix).
+- **Constraints & Indexes**: UNIQUE `kode`. Index `idx_pakaian_status` dan `idx_pakaian_pembelian_id` ada di `2026_12_25_000001_add_report_indexes_to_transaksi_tables.php`; `kategori` dan `nama` belum terindeks.
 - **Enum `KategoriPakaian`**: `atasan`, `bawahan`, `terusan`, `luaran`.
 - **Enum `PakaianStatus`**: `tersedia`, `terjual`.
-- **State transition**: `tersedia` -> `terjual` saat `DetailPenjualan` dibuat / `pakaian_id` diubah (`DetailPenjualanObserver`); `terjual` -> `tersedia` saat `DetailPenjualan` dihapus. `[TARGET PRD US-07]`: `terjual` -> `tersedia` saat retur — belum ada modul retur. Jangan update status manual.
+- **State transition**: `tersedia` -> `terjual` saat `DetailPenjualan` dibuat / `pakaian_id` diubah (`DetailPenjualanObserver`); `terjual` -> `tersedia` saat `DetailPenjualan` dihapus atau saat retur dibuat (`DetailReturObserver`); kembali `terjual` saat detail retur dihapus jika tidak ada detail penjualan lain yang aktif. Jangan update status manual.
 - **Kode otomatis**: `CodeGeneratorService::pakaian($count)` prefix `PAK`; dipanggil di dalam `DB::transaction()` (`PembelianService::store/update`).
-- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`); `destroy` langsung delete permanen (FK restrict bila sudah pernah terjual). PRD US-04 "hanya pakaian tersedia yang bisa dihapus" — **belum ada guard status** di `PakaianController::destroy()`.
-- **Target PRD / Gap**: `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual saat simpan penjualan — **belum ada** validasi status di `PenjualanRequest` / kunci baris (`lockForUpdate`) di `PenjualanService` (risiko double-sale). `[TARGET PRD]` pakaian diretur kembali tersedia.
+- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`). Perubahan `harga_jual` di sini tidak mengubah snapshot `detail_penjualan.harga_jual`/`detail_retur.harga`. `destroy` lewat `PakaianService::destroy()` diblokir dengan pesan validasi bila pakaian sudah punya riwayat `detail_penjualan` (termasuk pakaian hasil retur yang kembali `tersedia`).
+- **Target PRD / Gap**: `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual saat simpan penjualan — `PenjualanService::store()` sudah memakai `lockForUpdate` pada pakaian berstatus `tersedia`, tetapi `PenjualanRequest` belum memvalidasi status `tersedia` secara eksplisit dan service belum memverifikasi jumlah baris terkunci.
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode,nama`); `Filterable` (`kategori,status`). Cast enum membuat `$pakaian->status` object enum — bandingkan dengan `PakaianStatus::TERSEDIA` atau `->value`. `lingkar`/`panjang` unsigned int tetapi validasi form `numeric`.
 
 ## Status Implementasi vs PRD (domain)
@@ -94,7 +94,7 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 | US-03 pembelian + kode BEL/PAK + total = Σ harga beli + status awal belum bayar | Ada |
 | US-03 kategori enum | Ada (`Rule::enum`) |
 | US-04 cari/filter pakaian | Ada |
-| US-04 hapus hanya pakaian tersedia | **Belum ada guard** |
+| US-04 hapus hanya pakaian tersedia | Ada via `PakaianService::destroy()` (blokir riwayat penjualan). Catatan A2: kunci `harga_beli` di `PembelianService::update()`/`UpdateRequest` baru berlaku untuk status `!= tersedia`, sehingga pakaian hasil retur yang kembali `tersedia` belum terkunci |
 | US-06 nominal terkunci, metode 3 enum, 1 pembayaran/transaksi | Ada (UNIQUE + validasi) |
 | Transaksi sudah bayar terkunci dari edit/hapus | **Belum ada guard** (pembelian & penjualan) |
 | Kode dibuat dalam transaksi DB | Pembelian/pakaian ya; pembayaran belum |
