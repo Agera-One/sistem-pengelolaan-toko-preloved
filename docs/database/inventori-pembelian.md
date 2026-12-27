@@ -33,8 +33,8 @@ Fungsi: header transaksi pembelian pakaian dari supplier.
 - **Enum `PembelianStatus`**: `belum bayar`, `sudah bayar` (`label()`, `badgeColor()`, `dotColor()`).
 - **State transition**: `belum bayar` (default saat create) -> `sudah bayar` saat `pembayaran_pembelian` dibuat/diubah punya target; kembali `belum bayar` saat pembayaran dihapus (`PembayaranObserver`). Jangan set manual.
 - **Kode otomatis**: `CodeGeneratorService::pembelian()` prefix `BEL`, dipanggil di dalam `DB::transaction()` pada `PembelianService::store`.
-- **Aturan bisnis (aktual)**: `total` server-side = Σ `harga_beli` item saat store; update menghitung ulang `sum('harga_beli')`. Item `status != tersedia` terkunci (hanya boleh ubah selain `harga_beli`); item `tersedia` yang dibuang dari form dihapus permanen. Item baru ditambahkan sebagai `pakaian` `tersedia` dengan kode `PAK` batch. `destroy` ditolak dengan flash `error` bila masih ada pakaian/pembayaran.
-- **Target PRD / Gap**: (1) `[TARGET PRD]` transaksi sudah dibayar tidak boleh diubah/dihapus sampai pembayaran dihapus — **belum ada guard** di `edit/update/destroy` `PembelianController`/`PembelianService`. (2) `[TARGET PRD]` batas kode 9.999/bulan — generator tidak memvalidasi overflow (4 digit `%04d` akan jadi 5 digit). (3) `[TARGET PRD]` kode dibuat di dalam transaksi — sudah ya untuk pembelian/pakaian; lihat pembayaran.
+- **Aturan bisnis (aktual)**: `total` server-side = Σ `harga_beli` item saat store; update menghitung ulang `sum('harga_beli')`. Item terkunci = `status != tersedia` **atau** punya riwayat `detail_penjualan` (termasuk pakaian hasil retur yang kembali `tersedia`); item terkunci hanya boleh ubah atribut non-`harga_beli` dan tidak dapat dihapus/dibuang dari form. Item `tersedia` tanpa riwayat yang dibuang dari form dihapus permanen. Item baru ditambahkan sebagai `pakaian` `tersedia` dengan kode `PAK` batch. `edit`/`update`/`destroy` transaksi `sudah bayar` ditolak di server (`ValidationException` + redirect error) sampai pembayaran dihapus. `destroy` juga ditolak bila masih ada pakaian/pembayaran.
+- **Target PRD / Gap**: (1) `[TARGET PRD]` batas kode 9.999/bulan — generator tidak memvalidasi overflow (4 digit `%04d` akan jadi 5 digit). (2) `[TARGET PRD]` kode dibuat di dalam transaksi — sudah ya untuk pembelian/pakaian; lihat pembayaran.
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode`, relasi `supplier.nama`), `Filterable` (`status`), `HasDateRange` (`tanggal`). `PembelianService::store` memakai `Pakaian::insert()` massal (bypass event Eloquent — aman saat ini karena tidak ada observer pakaian, tapi jangan andalkan event).
 
 ## Tabel `pembayaran_pembelian`
@@ -83,8 +83,8 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 - **Enum `PakaianStatus`**: `tersedia`, `terjual`.
 - **State transition**: `tersedia` -> `terjual` saat `DetailPenjualan` dibuat / `pakaian_id` diubah (`DetailPenjualanObserver`); `terjual` -> `tersedia` saat `DetailPenjualan` dihapus. `[TARGET PRD US-07]`: `terjual` -> `tersedia` saat retur — belum ada modul retur. Jangan update status manual.
 - **Kode otomatis**: `CodeGeneratorService::pakaian($count)` prefix `PAK`; dipanggil di dalam `DB::transaction()` (`PembelianService::store/update`).
-- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`); `destroy` langsung delete permanen (FK restrict bila sudah pernah terjual). PRD US-04 "hanya pakaian tersedia yang bisa dihapus" — **belum ada guard status** di `PakaianController::destroy()`.
-- **Target PRD / Gap**: `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual saat simpan penjualan — **belum ada** validasi status di `PenjualanRequest` / kunci baris (`lockForUpdate`) di `PenjualanService` (risiko double-sale). `[TARGET PRD]` pakaian diretur kembali tersedia.
+- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`). Perubahan `harga_jual` di sini tidak mengubah snapshot `detail_penjualan.harga_jual`/`detail_retur.harga`. `destroy` lewat `PakaianService::destroy()` diblokir dengan pesan validasi bila pakaian sudah punya riwayat `detail_penjualan` (termasuk pakaian hasil retur yang kembali `tersedia`).
+- **Target PRD / Gap**: `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual saat simpan penjualan — sudah ada di `PenjualanRequest` (status `tersedia`) dan `PenjualanService::store()/update()` (verifikasi jumlah/status baris pakaian terkunci).
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode,nama`); `Filterable` (`kategori,status`). Cast enum membuat `$pakaian->status` object enum — bandingkan dengan `PakaianStatus::TERSEDIA` atau `->value`. `lingkar`/`panjang` unsigned int tetapi validasi form `numeric`.
 
 ## Status Implementasi vs PRD (domain)
@@ -94,7 +94,7 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 | US-03 pembelian + kode BEL/PAK + total = Σ harga beli + status awal belum bayar | Ada |
 | US-03 kategori enum | Ada (`Rule::enum`) |
 | US-04 cari/filter pakaian | Ada |
-| US-04 hapus hanya pakaian tersedia | **Belum ada guard** |
+| US-04 hapus hanya pakaian tersedia | Ada via `PakaianService::destroy()` (blokir riwayat penjualan). A2: kunci `harga_beli` dan larangan hapus item di `PembelianService::update()`/`UpdateRequest` juga berlaku untuk pakaian berriwayat yang kembali `tersedia` (mis. hasil retur) |
 | US-06 nominal terkunci, metode 3 enum, 1 pembayaran/transaksi | Ada (UNIQUE + validasi) |
-| Transaksi sudah bayar terkunci dari edit/hapus | **Belum ada guard** (pembelian & penjualan) |
+| Transaksi sudah bayar terkunci dari edit/hapus | Ada — guard di `PembelianService` (edit/update/destroy) + `PembelianController` dan `PenjualanService` (edit/update/destroy) + `PenjualanController` |
 | Kode dibuat dalam transaksi DB | Pembelian/pakaian ya; pembayaran belum |
