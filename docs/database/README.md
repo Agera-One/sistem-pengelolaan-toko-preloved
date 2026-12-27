@@ -23,12 +23,12 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+,
 | Tabel | Domain | Fungsi | PK | Status Kode vs PRD | File Detail |
 |---|---|---|---|---|---|
 | users | master-data | Akun owner (single-user) login | id | Sebagian — throttle 5 gagal belum ada (US-01) | `master-data.md` |
-| supplier | master-data | Data pemasok pakaian | id | Sebagian — guard hapus berelasi belum ada (US-02) | `master-data.md` |
-| pelanggan | master-data | Data pembeli (PII) | id | Sebagian — guard hapus berelasi belum ada (US-02) | `master-data.md` |
-| pembelian | inventori-pembelian | Header pembelian dari supplier | id | Sebagian — lock transaksi sudah bayar belum ada | `inventori-pembelian.md` |
-| pakaian | inventori-pembelian | Unit stok pakaian unik | id | Sebagian — validasi stok tersedia & guard hapus tersedia belum ada | `inventori-pembelian.md` |
+| supplier | master-data | Data pemasok pakaian | id | Sesuai — guard hapus jika punya pembelian ada (US-02) | `master-data.md` |
+| pelanggan | master-data | Data pembeli (PII) | id | Sesuai — guard hapus jika punya penjualan ada (US-02) | `master-data.md` |
+| pembelian | inventori-pembelian | Header pembelian dari supplier | id | Sesuai — lock transaksi sudah bayar & kunci `harga_beli` riwayat (A2) ada | `inventori-pembelian.md` |
+| pakaian | inventori-pembelian | Unit stok pakaian unik | id | Sesuai — guard hapus riwayat penjualan & validasi stok tersedia di `PenjualanRequest` ada | `inventori-pembelian.md` |
 | pembayaran_pembelian | inventori-pembelian | Pelunasan penuh 1 pembelian | id | Sesuai (UNIQUE FK, nominal terkunci, enum 3 metode) | `inventori-pembelian.md` |
-| penjualan | penjualan-pembayaran | Header penjualan ke pelanggan | id | Sebagian — lock sudah bayar & nota cetak belum ada | `penjualan-pembayaran.md` |
+| penjualan | penjualan-pembayaran | Header penjualan ke pelanggan | id | Sebagian — lock sudah bayar ada; nota cetak/unduh belum ada | `penjualan-pembayaran.md` |
 | detail_penjualan | penjualan-pembayaran | Item pakaian terjual + snapshot harga | id | Sebagian — tanpa UNIQUE `(penjualan_id,pakaian_id)` | `penjualan-pembayaran.md` |
 | pembayaran_penjualan | penjualan-pembayaran | Pelunasan penuh 1 penjualan | id | Sesuai (UNIQUE FK, nominal terkunci, enum 3 metode) | `penjualan-pembayaran.md` |
 | retur | retur | Header retur/refund penjualan | id | Belum dibangun (hanya skema/model/generator RTR) | `retur.md` |
@@ -65,8 +65,7 @@ erDiagram
 ## Rekap Discrepancies & Gap Aktual vs PRD
 
 ### Masih Aktif / Kritis
-- `PenjualanRequest` tidak memvalidasi `pakaian.status = tersedia` dan `PenjualanService` tidak `lockForUpdate` baris pakaian → **risiko pakaian terjual dua kali** (PRD temuan Kritis + risiko).
-- Transaksi `sudah bayar` masih bisa di-edit/update/hapus lewat URL: tidak ada guard di `PembelianController`/`PembelianService` maupun `PenjualanController`/`PenjualanService` (PRD temuan Tinggi: harus ditolak sampai pembayaran dihapus).
+- Tidak ada gap kritis yang tersisa dari temuan PRD; validasi stok tersedia, guard transaksi `sudah bayar`, dan kunci riwayat A2 sudah terpasang (lihat daftar terverifikasi di bawah).
 
 ### Tinggi / Sedang
 - Guard hapus master dengan pesan jelas belum ada: `SupplierController::destroy`, `PelangganController::destroy`, `PakaianController::destroy` langsung delete (FK restrict melempar error DB; `pakaian` terjual pun bisa dihapus — melanggar US-04).
@@ -85,6 +84,9 @@ erDiagram
 - `[TIDAK TERDEFINISI]` di kode/PRD: pemetaan "COD" ke enum metode pembayaran; tanggal referensi laporan (tanggal transaksi vs tanggal bayar); definisi metrik stok "diretur" bila pakaian diretur lalu terjual ulang. Lihat `panduan-query-laporan.md` & `retur.md`.
 
 ### Sudah Terverifikasi Sesuai / Sudah Diperbaiki
+- `PenjualanRequest` memvalidasi `pakaian.status = tersedia` (kecuali item milik penjualan yang sedang diedit) dan `PenjualanService::store()/update()` memverifikasi jumlah baris pakaian terkunci sebelum menyimpan detail.
+- Transaksi `sudah bayar` ditolak untuk edit/update/hapus di server (controller + service) pada pembelian dan penjualan; pesan meminta pembayaran dihapus lebih dulu.
+- A2: `PembelianService::update()` & `Pembelian\UpdateRequest` mengunci `harga_beli` dan menolak penghapusan pakaian yang punya riwayat `detail_penjualan` meskipun status kembali `tersedia`; `PakaianService::destroy()` tetap menolak pakaian berriwayat.
 - `PenjualanService` membuat/menghapus `detail_penjualan` per model → `DetailPenjualanObserver` sinkron `pakaian.status`; observer memakai `PakaianStatus::value`.
 - Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus.
 - UNIQUE FK `pembayaran_pembelian.pembelian_id` & `pembayaran_penjualan.penjualan_id` ada di migration create + validasi `Rule::unique` di FormRequest.
