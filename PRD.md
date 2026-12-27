@@ -142,26 +142,26 @@ Sistem melanjutkan kode yang sudah ada: aplikasi web Laravel 12 dengan tampilan 
 
 | Modul | Kondisi |
 | --- | --- |
-| Login, supplier, pelanggan, pakaian | Sudah ada |
-| Pembelian dan pembayarannya | Sudah ada, perlu perbaikan |
-| Penjualan dan pembayarannya | Sudah ada, perlu perbaikan |
-| Retur | Baru tabel dan model |
-| Dashboard | Baru sapaan dan tombol keluar |
-| Laporan | Belum ada |
+| Login, supplier, pelanggan, pakaian | Sudah ada; kunci login setelah 5 kali gagal belum ada |
+| Pembelian dan pembayarannya | Sudah ada; transaksi sudah bayar terkunci, dan `harga_beli` pakaian berriwayat yang kembali `tersedia` (mis. hasil retur) ikut terkunci |
+| Penjualan dan pembayarannya | Sudah ada; validasi server pakaian tersedia dan guard transaksi sudah bayar ada; nota cetak/unduh belum ada |
+| Retur | Sudah ada lengkap (US-07): snapshot `detail_retur.harga`, total refund, metode refund boleh kosong, guard hapus/ubah |
+| Dashboard | Sudah ada (US-09) |
+| Laporan | Sudah ada (US-08): laba rugi, pemasukan dan pengeluaran, rekap jual dan beli, stok pakaian |
 
 ### Temuan yang perlu diperbaiki
 
 Temuan ini berasal dari pembacaan kode; aplikasinya belum dijalankan.
 
-| Prioritas | Temuan | Perbaikan |
-| --- | --- | --- |
-| Kritis | Status pakaian tidak berubah saat terjual. `insert` dan `delete` massal pada detail penjualan tidak memicu observer. | Simpan dan hapus lewat model, atau ubah status di PenjualanService |
-| Kritis | Server tidak memeriksa apakah pakaian yang dijual masih tersedia. | Tambahkan aturan status pada PenjualanRequest |
-| Tinggi | Validasi pembayaran penjualan hanya menerima tunai dan transfer, padahal formulir menawarkan tunai, e-wallet, bank. | Samakan dengan tunai, ewallet, bank |
-| Tinggi | Transaksi sudah bayar masih bisa diubah lewat URL. | Tolak di server |
-| Tinggi | Ubah pembelian membandingkan status `Tersedia`, padahal tersimpan `tersedia`. Di SQLite semua harga beli jadi terkunci. | Pakai PakaianStatus::TERSEDIA |
-| Sedang | Menghapus pembelian gagal karena masih punya pakaian. Supplier atau pelanggan bertransaksi juga gagal tanpa pesan. | Tentukan aturan hapus dan tampilkan pesan |
-| Sedang | Relasi retur pada model Penjualan memakai kolom yang tidak ada di detail\_retur. | Hubungkan lewat detail\_penjualan |
+| Prioritas | Temuan | Perbaikan | Status |
+| --- | --- | --- | --- |
+| Kritis | Status pakaian tidak berubah saat terjual. `insert` dan `delete` massal pada detail penjualan tidak memicu observer. | Simpan dan hapus lewat model, atau ubah status di PenjualanService | Sudah diperbaiki (`PenjualanService` per model + `DetailPenjualanObserver`) |
+| Kritis | Server tidak memeriksa apakah pakaian yang dijual masih tersedia. | Tambahkan aturan status pada PenjualanRequest | Sudah diperbaiki (`PenjualanRequest` menolak pakaian non-`tersedia`; `PenjualanService` mengecek jumlah baris terkunci saat simpan/ubah) |
+| Tinggi | Validasi pembayaran penjualan hanya menerima tunai dan transfer, padahal formulir menawarkan tunai, e-wallet, bank. | Samakan dengan tunai, ewallet, bank | Sudah diperbaiki (`in:tunai,ewallet,bank`) |
+| Tinggi | Transaksi sudah bayar masih bisa diubah lewat URL. | Tolak di server | Sudah diperbaiki (guard di `PembelianController`/`PembelianService` dan `PenjualanController`/`PenjualanService` untuk edit/update/hapus) |
+| Tinggi | Ubah pembelian membandingkan status `Tersedia`, padahal tersimpan `tersedia`. Di SQLite semua harga beli jadi terkunci. | Pakai PakaianStatus::TERSEDIA | Sudah diperbaiki (`PakaianStatus::TERSEDIA`; gap A2 ditutup: pakaian berriwayat `detail_penjualan` tetap terkunci meski kembali `tersedia`, `harga_beli` tidak bisa diubah dan item tidak bisa dihapus) |
+| Sedang | Menghapus pembelian gagal karena masih punya pakaian. Supplier atau pelanggan bertransaksi juga gagal tanpa pesan. | Tentukan aturan hapus dan tampilkan pesan | Sudah diperbaiki (flash `error` di `PembelianController`; `ValidationException` di `SupplierController`/`PelangganController`) |
+| Sedang | Relasi retur pada model Penjualan memakai kolom yang tidak ada di detail\_retur. | Hubungkan lewat detail\_penjualan | Sudah diperbaiki (`retur()` via `penjualan_id`, `detailRetur()` via `detail_penjualan_id`) |
 
 ## 5. Risiko dan peta jalan
 
