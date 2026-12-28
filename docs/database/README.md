@@ -2,7 +2,7 @@
 
 Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+, Blade, Tailwind CSS 4, Vite 7). Setiap pakaian adalah barang unik dengan kode sendiri; alur utama: beli dari supplier → stok tersedia → jual ke pelanggan → bayar → retur → laporan. Skema bersumber dari `database/migrations/`, model/enum/observer/service/request aktual; aturan bisnis final dari `PROGRESS.md` dan target bisnis dari `PRD.md`. DB default konfigurasi `sqlite` (`config/database.php`; PRD mengusulkan SQLite di komputer toko), sedangkan `.env` dev lokal dapat memakai MySQL — jangan baca `.env`.
 
-**Pemeriksaan terakhir:** 2026-12-29 — penyelarasan aturan snapshot `detail_retur.harga` serta status implementasi retur/laporan dengan kode aktual.
+**Pemeriksaan terakhir:** 2026-12-29 — penyelarasan aturan snapshot `detail_retur.nominal_refund` serta status implementasi retur/laporan dengan kode aktual.
 
 ## Konvensi Global Skema
 
@@ -15,7 +15,7 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+,
 - **Kode otomatis**: `char(15)` UNIQUE, format `PREFIX-YYYYMM-0001` via `CodeGeneratorService` (prefix: `SPL` supplier, `PLG` pelanggan, `BEL` pembelian, `PAK` pakaian, `KLR` pembayaran pembelian, `JUA` penjualan, `MSK` pembayaran penjualan, `RTR` retur). Readonly, dibuat server-side. Batas 9.999/bulan belum divalidasi (4 digit `%04d`).
 - **Transaksi DB**: `PembelianService::store/update`, `PenjualanService::store/update/destroy` memakai `DB::transaction()`. Service pembayaran belum membungkus pembuatan kode + insert dalam transaksi.
 - **Enum**: `app/Enums` — `PakaianStatus` (`tersedia`,`terjual`), `KategoriPakaian` (`atasan`,`bawahan`,`terusan`,`luaran`), `PembelianStatus` & `PenjualanStatus` (`belum bayar`,`sudah bayar`), `MetodePembayaran` (`tunai`,`ewallet`,`bank`). Backing value string; jangan hardcode.
-- **Snapshot harga**: `detail_penjualan.harga_jual` menyimpan harga saat penjualan; `detail_retur.harga` adalah nominal refund per item (konsep `nominal_refund`) yang **wajib sama dengan snapshot `detail_penjualan.harga_jual`**, diisi server, tidak boleh diubah manual, dan hanya berfungsi sebagai snapshot. `retur.total_refund = Σ detail_retur.harga`. Perubahan `pakaian.harga_jual` setelahnya tidak mengubah kedua snapshot tersebut.
+- **Snapshot harga**: `detail_penjualan.harga_jual` menyimpan harga saat penjualan; `detail_retur.nominal_refund` adalah nominal refund per item (konsep `nominal_refund`) yang **wajib sama dengan snapshot `detail_penjualan.harga_jual`**, diisi server, tidak boleh diubah manual, dan hanya berfungsi sebagai snapshot. `retur.total_refund = Σ detail_retur.nominal_refund`. Perubahan `pakaian.harga_jual` setelahnya tidak mengubah kedua snapshot tersebut.
 - **Observer** (`AppServiceProvider::boot()`): `DetailPenjualanObserver` (sinkron `pakaian.status`), `DetailReturObserver` (sinkron `pakaian.status` saat retur dibuat/dihapus), `PembayaranObserver` (sinkron `pembelian.status`/`penjualan.status`). Mass `insert()`/query-builder `delete()` membypass observer.
 - **Search/Filter**: trait `Searchable` (`q`), `Filterable` (param sesuai `$filterable`), `HasDateRange` (`tanggal_mulai`/`tanggal_selesai`); paginate 10.
 
@@ -87,7 +87,7 @@ erDiagram
 ### Sudah Terverifikasi Sesuai / Sudah Diperbaiki
 - `PenjualanService` membuat/menghapus `detail_penjualan` per model → `DetailPenjualanObserver` sinkron `pakaian.status`; observer memakai `PakaianStatus::value`.
 - Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus. Modul retur (US-07) lengkap: controller/service/request/observer/route/view, UNIQUE `retur.penjualan_id` & `detail_retur.detail_penjualan_id`, `metode_refund` nullable.
-- Snapshot `detail_retur.harga`: diisi `ReturService::createDetails()` dari `detail_penjualan.harga_jual`, tidak diterima dari input `ReturRequest`, dan dibuat ulang dari `harga_jual` saat update — hanya berfungsi sebagai snapshot nominal refund.
+- Snapshot `detail_retur.nominal_refund`: diisi `ReturService::createDetails()` dari `detail_penjualan.harga_jual`, tidak diterima dari input `ReturRequest`, dan dibuat ulang dari `harga_jual` saat update — hanya berfungsi sebagai snapshot nominal refund.
 - UNIQUE FK `pembayaran_pembelian.pembelian_id` & `pembayaran_penjualan.penjualan_id` ada di migration create + validasi `Rule::unique` di FormRequest.
 - `Pembelian\UpdateRequest::lockedPakaian()` memakai `PakaianStatus::TERSEDIA->value`.
 - `PakaianRequest` memvalidasi `kategori` dengan `Rule::enum(KategoriPakaian::class)`; pesan metode pembayaran sudah "tunai, e-wallet, atau bank".

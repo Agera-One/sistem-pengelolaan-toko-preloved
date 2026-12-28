@@ -6,7 +6,7 @@ Panduan pemetaan rumus PRD ke tabel/kolom aktual. **Status fitur**: laporan (Pha
 - DB default `sqlite` (dev lokal bisa MySQL); kolom `tanggal` bertipe `date` (disimpan `Y-m-d`). Filter rentang: `tanggal >= :mulai AND tanggal <= :selesai` (inklusif) — hindari fungsi bulan spesifik DB; hitung batas bulan di PHP (`Carbon::startOfMonth/endOfMonth`) untuk dashboard.
 - Status enum tersimpan sebagai string: `penjualan.status`/`pembelian.status` = `'belum bayar'` | `'sudah bayar'`; `pakaian.status` = `'tersedia'` | `'terjual'`; `pembayaran_*.metode_pembayaran` = `'tunai'` | `'ewallet'` | `'bank'`. Gunakan nilai enum (`->value`), jangan hardcode.
 - **Tanggal referensi (L1)**: transaksi/omzet/laba/ongkir memakai `penjualan.tanggal`, `pembelian.tanggal`, `retur.tanggal`; arus kas/pembayaran memakai `pembayaran_penjualan.tanggal`/`pembayaran_pembelian.tanggal`; refund selalu `retur.tanggal`. Status lunas adalah kondisi `status = 'sudah bayar'` saat ini.
-- **Snapshot refund**: `retur.total_refund = Σ detail_retur.harga`, dan `detail_retur.harga` disalin dari `detail_penjualan.harga_jual` (harga jual saat penjualan) ketika retur dicatat — diisi server, tidak dapat diubah manual. Jangan menghitung ulang refund dari `pakaian.harga_jual` saat ini; perubahan harga jual pakaian setelahnya tidak memengaruhi snapshot.
+- **Snapshot refund**: `retur.total_refund = Σ detail_retur.nominal_refund`, dan `detail_retur.nominal_refund` disalin dari `detail_penjualan.harga_jual` (harga jual saat penjualan) ketika retur dicatat — diisi server, tidak dapat diubah manual. Jangan menghitung ulang refund dari `pakaian.harga_jual` saat ini; perubahan harga jual pakaian setelahnya tidak memengaruhi snapshot.
 - **Pencegahan double-counting**: jangan `SUM(penjualan.total)` setelah JOIN `detail_penjualan`/`detail_retur` (baris header terduplikasi). Agregasi per tabel terpisah atau subquery `EXISTS`/`NOT EXISTS`. `penjualan.total` **sudah termasuk ongkir**; `penjualan.subtotal` = Σ `detail_penjualan.harga_jual` tanpa ongkir.
 
 ## US-08 — Empat Laporan
@@ -17,7 +17,7 @@ Rumus PRD: **Penjualan lunas (tanpa ongkir) − refund − modal pakaian yang te
 | Komponen | Sumber aktual | Pseudocode |
 |---|---|---|
 | Penjualan lunas tanpa ongkir | `penjualan.subtotal` (atau Σ `detail_penjualan.harga_jual`) untuk `status='sudah bayar'`, filter `penjualan.tanggal` | `SUM(subtotal)` tanpa menambah `ongkir` |
-| Refund | `retur.total_refund` (jumlah snapshot `detail_retur.harga` = `detail_penjualan.harga_jual`), filter `retur.tanggal` | `SUM(total_refund)` — jangan hitung ulang dari `pakaian.harga_jual` |
+| Refund | `retur.total_refund` (jumlah snapshot `detail_retur.nominal_refund` = `detail_penjualan.harga_jual`), filter `retur.tanggal` | `SUM(total_refund)` — jangan hitung ulang dari `pakaian.harga_jual` |
 | Modal pakaian tetap terjual | `detail_penjualan.harga_jual` join `pakaian.harga_beli`; kecualikan baris yang ada di `detail_retur` (`pakaian.harga_beli` memakai nilai saat ini, tanpa snapshot modal) | `SUM(p.harga_beli)` dari `detail_penjualan d JOIN penjualan j ON j.id=d.penjualan_id JOIN pakaian p ON p.id=d.pakaian_id WHERE j.status='sudah bayar' AND NOT EXISTS (SELECT 1 FROM detail_retur r WHERE r.detail_penjualan_id=d.id)` |
 
 ```sql
@@ -26,7 +26,7 @@ SELECT COALESCE(SUM(subtotal),0) AS penjualan_lunas
 FROM penjualan
 WHERE status = 'sudah bayar' AND tanggal BETWEEN ? AND ?;
 ```
-- Refund dipotong pada periode `retur.tanggal`, bukan `penjualan.tanggal`. Penjualan yang diretur sebagian tetap memakai `penjualan.subtotal` penuh lalu dikurangi refund (`retur.total_refund`, snapshot `detail_retur.harga`).
+- Refund dipotong pada periode `retur.tanggal`, bukan `penjualan.tanggal`. Penjualan yang diretur sebagian tetap memakai `penjualan.subtotal` penuh lalu dikurangi refund (`retur.total_refund`, snapshot `detail_retur.nominal_refund`).
 - Retur tunai/COD: harga jual item yang diretur selalu mengurangi omzet pada periode `retur.tanggal` — tidak ada pengecualian refund Rp0. Modal barang yang diretur **tidak** dihitung di laba rugi (dikecualikan via `detail_retur`).
 
 ### 2. Pemasukan & pengeluaran (`[TARGET PRD]`)
@@ -36,7 +36,7 @@ Rumus PRD: **Masuk = pembayaran penjualan. Keluar = pembayaran pembelian, refund
 |---|---|---|
 | Masuk | `pembayaran_penjualan.nominal` (`= penjualan.total`), filter `pembayaran_penjualan.tanggal` | `SUM(nominal)` |
 | Keluar — bayar supplier | `pembayaran_pembelian.nominal` (`= pembelian.total`), filter `pembayaran_pembelian.tanggal` | `SUM(nominal)` |
-| Keluar — refund | `retur.total_refund` (Σ snapshot `detail_retur.harga`), filter `retur.tanggal` | `SUM(total_refund)` |
+| Keluar — refund | `retur.total_refund` (Σ snapshot `detail_retur.nominal_refund`), filter `retur.tanggal` | `SUM(total_refund)` |
 | Keluar — ongkir kirim | `penjualan.ongkir`, filter `penjualan.tanggal` | `SUM(ongkir)` untuk **semua penjualan** (termasuk belum bayar; ongkir hanya dihitung bila > 0 di Buku Harian) |
 
 - Jangan menghitung ongkir dari `penjualan.total` (sudah termasuk) — ambil kolom `ongkir` saja agar tidak dobel.

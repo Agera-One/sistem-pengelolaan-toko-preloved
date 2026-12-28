@@ -95,7 +95,7 @@
                         @foreach ($retur->detailRetur as $detail)
                             <tr>
                                 <td class="px-4 py-2">{{ $detail->detailPenjualan->pakaian->kode }} — {{ $detail->detailPenjualan->pakaian->nama }}</td>
-                                <td class="px-4 py-2">{{ format_rupiah($detail->harga) }}</td>
+                                <td class="px-4 py-2">{{ format_rupiah($detail->nominal_refund) }}</td>
                                 <td class="px-4 py-2">
                                     <textarea name="detail_items[{{ $loop->index }}][alasan]" rows="2"
                                         class="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-stone-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" required>{{ old('detail_items.'.$loop->index.'.alasan', $detail->alasan) }}</textarea>

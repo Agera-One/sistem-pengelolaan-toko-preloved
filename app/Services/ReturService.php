@@ -188,7 +188,7 @@ class ReturService
         foreach ($details as $detail) {
             $retur->detailRetur()->create([
                 'detail_penjualan_id' => $detail->id,
-                'harga' => $detail->harga_jual,
+                'nominal_refund' => $detail->harga_jual,
                 'alasan' => $reasons->get($detail->id)['alasan'],
             ]);
         }

@@ -73,7 +73,7 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 | panjang | int unsigned | no | - | - | |
 | kategori | varchar(255) | no | - | - | cast enum `KategoriPakaian` |
 | harga_beli | int unsigned | no | - | - | modal; nilai saat ini dipakai HPP laporan (tidak ada snapshot modal) |
-| harga_jual | int unsigned | no | - | - | harga jual default; perubahan di sini tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.harga` |
+| harga_jual | int unsigned | no | - | - | harga jual default; perubahan di sini tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.nominal_refund` |
 | status | varchar(255) | no | `'tersedia'` | - | cast enum `PakaianStatus` |
 | created_at, updated_at | timestamp | yes | null | - | |
 
@@ -83,7 +83,7 @@ Fungsi: unit stok pakaian preloved unik (tanpa kolom qty) sejak dibeli sampai te
 - **Enum `PakaianStatus`**: `tersedia`, `terjual`.
 - **State transition**: `tersedia` -> `terjual` saat `DetailPenjualan` dibuat / `pakaian_id` diubah (`DetailPenjualanObserver`); `terjual` -> `tersedia` saat `DetailPenjualan` dihapus atau saat retur dibuat (`DetailReturObserver`); kembali `terjual` saat detail retur dihapus jika tidak ada detail penjualan lain yang aktif. Jangan update status manual.
 - **Kode otomatis**: `CodeGeneratorService::pakaian($count)` prefix `PAK`; dipanggil di dalam `DB::transaction()` (`PembelianService::store/update`).
-- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`). Perubahan `harga_jual` di sini tidak mengubah snapshot `detail_penjualan.harga_jual`/`detail_retur.harga`. `destroy` lewat `PakaianService::destroy()` diblokir dengan pesan validasi bila pakaian sudah punya riwayat `detail_penjualan` (termasuk pakaian hasil retur yang kembali `tersedia`).
+- **Aturan bisnis (aktual)**: pakaian hanya dibuat lewat Pembelian (tidak ada route create/store pakaian); `update` pakaian lewat form index (`PakaianRequest`: `nama`, `lingkar`, `panjang`, `kategori` enum, `harga_jual > harga_beli`). Perubahan `harga_jual` di sini tidak mengubah snapshot `detail_penjualan.harga_jual`/`detail_retur.nominal_refund`. `destroy` lewat `PakaianService::destroy()` diblokir dengan pesan validasi bila pakaian sudah punya riwayat `detail_penjualan` (termasuk pakaian hasil retur yang kembali `tersedia`).
 - **Target PRD / Gap**: `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual saat simpan penjualan — `PenjualanService::store()` sudah memakai `lockForUpdate` pada pakaian berstatus `tersedia`, tetapi `PenjualanRequest` belum memvalidasi status `tersedia` secara eksplisit dan service belum memverifikasi jumlah baris terkunci.
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode,nama`); `Filterable` (`kategori,status`). Cast enum membuat `$pakaian->status` object enum — bandingkan dengan `PakaianStatus::TERSEDIA` atau `->value`. `lingkar`/`panjang` unsigned int tetapi validasi form `numeric`.
 

@@ -155,7 +155,7 @@ class LaporanPhase2CTest extends TestCase
         DetailRetur::create([
             'retur_id' => $returA->id,
             'detail_penjualan_id' => $this->detailPenjualan1->id,
-            'harga' => 350000,
+            'nominal_refund' => 350000,
             'alasan' => 'Salah ukuran',
         ]);
 
@@ -170,7 +170,7 @@ class LaporanPhase2CTest extends TestCase
         DetailRetur::create([
             'retur_id' => $returB->id,
             'detail_penjualan_id' => $this->detailPenjualan2->id,
-            'harga' => 300000,
+            'nominal_refund' => 300000,
             'alasan' => 'Salah ukuran',
         ]);
     }

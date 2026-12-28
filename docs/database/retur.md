@@ -15,7 +15,7 @@ Fungsi: header retur/refund untuk satu penjualan (maksimal satu retur per penjua
 | user_id | bigint unsigned | no | - | FK -> users.id | `onDelete('restrict')`; pembuat retur |
 | kode | char(15) | no | - | UNIQUE | `RTR-YYYYMM-0001` |
 | tanggal | date | no | - | index `idx_retur_tanggal` | cast `date`; `penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` |
-| total_refund | int unsigned | no | - | - | selalu = Σ snapshot `detail_retur.harga` |
+| total_refund | int unsigned | no | - | - | selalu = Σ snapshot `detail_retur.nominal_refund` |
 | metode_refund | varchar(255) | yes | null | - | nullable; cast enum `MetodePembayaran`; UI menampilkan `-` saat null |
 | created_at, updated_at | timestamp | yes | null | - | |
 
@@ -28,7 +28,7 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 | id | bigint unsigned | no | auto | PK | |
 | retur_id | bigint unsigned | no | - | FK -> retur.id, index `idx_detail_retur_retur_id` | `onDelete('restrict')` |
 | detail_penjualan_id | bigint unsigned | no | - | FK -> detail_penjualan.id, UNIQUE `detail_retur_detail_penjualan_id_unique`, index `idx_detail_retur_detail_penjualan_id` | `onDelete('restrict')`; satu item terjual hanya bisa diretur sekali |
-| harga | int unsigned | no | - | - | **snapshot nominal refund per item = `detail_penjualan.harga_jual` saat retur dicatat**; diisi server, tidak dapat diubah manual |
+| nominal_refund | int unsigned | no | - | - | **snapshot nominal refund per item = `detail_penjualan.harga_jual` saat retur dicatat**; diisi server, tidak dapat diubah manual |
 | alasan | varchar(255) | no | - | - | alasan retur per pakaian |
 
 - **Timestamps**: tidak ada (`$timestamps = false`).
@@ -36,12 +36,12 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 ## Aturan Snapshot Nominal Refund (R7)
 
-- `detail_retur.harga` adalah **nominal refund per item** (konsep `nominal_refund`), bukan harga jual pakaian saat ini. Di skema aktual, nama kolomnya adalah `harga`; tidak ada kolom terpisah bernama `nominal_refund`.
+- `detail_retur.nominal_refund` adalah **nominal refund per item**, bukan harga jual pakaian saat ini. Di skema aktual, nama kolomnya adalah `nominal_refund`.
 - Nilainya **wajib sama dengan snapshot `detail_penjualan.harga_jual`** baris penjualan yang diretur — harga jual yang berlaku saat penjualan dicatat.
 - Nilai diisi otomatis di server (`ReturService::createDetails()`). `ReturRequest` tidak menerima input `harga`/`nominal_refund`, dan nilainya **tidak boleh diubah manual** saat create maupun update — hanya berfungsi sebagai snapshot historis. Tidak ada trigger/constraint DB yang mengunci kolom; kepatuhan dijaga oleh request dan service.
 - Saat retur diubah, `ReturService::update()` menghapus baris `detail_retur` lama lalu membuat ulang detail dari item terpilih dengan `harga = detail_penjualan.harga_jual`; nominal tidak pernah diambil dari input user.
-- `retur.total_refund = Σ detail_retur.harga`, berlaku untuk semua metode pembayaran (tunai, e-wallet, bank); ongkir tidak ikut direfund. `metode_refund` dipilih manual dan boleh berbeda dari metode pembayaran asli.
-- Perubahan `pakaian.harga_jual` di kemudian hari (lihat A2) tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.harga`; laporan refund memakai `retur.total_refund`, bukan harga jual pakaian saat ini.
+- `retur.total_refund = Σ detail_retur.nominal_refund`, berlaku untuk semua metode pembayaran (tunai, e-wallet, bank); ongkir tidak ikut direfund. `metode_refund` dipilih manual dan boleh berbeda dari metode pembayaran asli.
+- Perubahan `pakaian.harga_jual` di kemudian hari (lihat A2) tidak mengubah snapshot `detail_penjualan.harga_jual` maupun `detail_retur.nominal_refund`; laporan refund memakai `retur.total_refund`, bukan harga jual pakaian saat ini.
 
 ## Sumber Aktual
 
@@ -62,7 +62,7 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 ### Service (terintegrasi guard)
 
-- `app/Services/ReturService.php`: `index`, `show`, `create`, `store` (DB transaction, `lockForUpdate`, validasi kronologi R4/B2, snapshot `harga` dari `detail_penjualan.harga_jual`, `total_refund = Σ detail_retur.harga`), `edit`, `update` (tolak pindah `penjualan_id`, resolve metode refund ke enum atau null, buat ulang detail dengan snapshot `harga` dari `detail_penjualan.harga_jual`), `destroy` (assertMutable — blokir jika pakaian sudah dijual kembali). Sinkronisasi `pakaian.status` ditangani `DetailReturObserver`.
+- `app/Services/ReturService.php`: `index`, `show`, `create`, `store` (DB transaction, `lockForUpdate`, validasi kronologi R4/B2, snapshot `harga` dari `detail_penjualan.harga_jual`, `total_refund = Σ detail_retur.nominal_refund`), `edit`, `update` (tolak pindah `penjualan_id`, resolve metode refund ke enum atau null, buat ulang detail dengan snapshot `harga` dari `detail_penjualan.harga_jual`), `destroy` (assertMutable — blokir jika pakaian sudah dijual kembali). Sinkronisasi `pakaian.status` ditangani `DetailReturObserver`.
 
 ### Request (validasi)
 
@@ -91,9 +91,9 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 | Kebutuhan | Implementasi Saat Ini | Catatan |
 |---|---|---|
-| Refund per item = snapshot `detail_penjualan.harga_jual`; `detail_retur.harga` tidak bisa diubah manual | `ReturService::createDetails()` mengisi `harga => $detail->harga_jual`; `ReturRequest` tidak menerima `harga`/`nominal_refund`; `update()` membuat ulang detail dari `detail_penjualan.harga_jual`. | `detail_retur.harga` hanya berfungsi sebagai snapshot historis; `total_refund = Σ detail_retur.harga`. |
+| Refund per item = snapshot `detail_penjualan.harga_jual`; `detail_retur.nominal_refund` tidak bisa diubah manual | `ReturService::createDetails()` mengisi `harga => $detail->harga_jual`; `ReturRequest` tidak menerima `harga`/`nominal_refund`; `update()` membuat ulang detail dari `detail_penjualan.harga_jual`. | `detail_retur.nominal_refund` hanya berfungsi sebagai snapshot historis; `total_refund = Σ detail_retur.nominal_refund`. |
 | `pembayaran_penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` (inklusif) | `ReturService::validateKronologi()` mengecek: `tanggal >= penjualan`, `tanggal >= pembayaran` (jika ada), `tanggal <= min(hari ini, penjualan + 5)`. | |
-| HPP Laba Rugi: Σ `pakaian.harga_beli` detail_penjualan − Σ detail_retur, berdasarkan `detail_penjualan_id` | `LaporanLabaRugiService::labaRugi()` menghitung HPP penjualan dan HPP retur berbasis `detail_penjualan_id`; refund dari `retur.total_refund` (snapshot `detail_retur.harga`). | Harga beli memakai nilai saat ini (tidak ada snapshot modal). |
+| HPP Laba Rugi: Σ `pakaian.harga_beli` detail_penjualan − Σ detail_retur, berdasarkan `detail_penjualan_id` | `LaporanLabaRugiService::labaRugi()` menghitung HPP penjualan dan HPP retur berbasis `detail_penjualan_id`; refund dari `retur.total_refund` (snapshot `detail_retur.nominal_refund`). | Harga beli memakai nilai saat ini (tidak ada snapshot modal). |
 | `metode_refund` nullable; UNIQUE `retur.penjualan_id`; UNIQUE `detail_retur.detail_penjualan_id` | Migrasi 000001 (nullable metode_refund + UNIQUE penjualan_id) & 000002 (UNIQUE detail_penjualan_id) diterapkan ke DB. | |
 | Retur hanya untuk penjualan `sudah bayar` | `ReturService::assertEligiblePenjualan()` memverifikasi `status === SUDAH_BAYAR` dan tidak ada retur lain. | |
 | Satu retur per penjualan | Validasi di service: jika ada retur lain (kecuali `ignoreReturId`) → gagal. | |
@@ -113,8 +113,8 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 - Jangan hardcode string status/metode; pakailah `PakaianStatus`, `MetodePembayaran`, `PenjualanStatus`.
 - Validasi kronologi B2/R4: `pembayaran_penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` inklusif. Validasi di `ReturService::validateKronologi()`.
-- **Jangan pernah menerima atau menimpa `detail_retur.harga` dari input user.** Selalu salin dari `detail_penjualan.harga_jual` (snapshot). Nilai tidak boleh diubah manual; saat retur diedit, detail dibuat ulang dari item terpilih dengan snapshot `harga_jual`. Hanya berfungsi sebagai snapshot nominal refund.
-- Jangan hitung ulang refund laporan dari `pakaian.harga_jual`; gunakan `retur.total_refund` (jumlah snapshot `detail_retur.harga`).
+- **Jangan pernah menerima atau menimpa `detail_retur.nominal_refund` dari input user.** Selalu salin dari `detail_penjualan.harga_jual` (snapshot). Nilai tidak boleh diubah manual; saat retur diedit, detail dibuat ulang dari item terpilih dengan snapshot `harga_jual`. Hanya berfungsi sebagai snapshot nominal refund.
+- Jangan hitung ulang refund laporan dari `pakaian.harga_jual`; gunakan `retur.total_refund` (jumlah snapshot `detail_retur.nominal_refund`).
 - Gunakan `lockForUpdate` di service saat lock detail penjualan & pakaian untuk mencegah race condition retur ganda.
 - `CodeGeneratorService::retur()` pakai prefix `RTR` pola `RTR-YYYYMM-0001`.
 - `format_rupiah()` untuk output nilai uang; `PakaianStatus::badgeColor()` untuk warna badge status.

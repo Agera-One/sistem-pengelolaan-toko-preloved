@@ -190,7 +190,7 @@ class ReturTest extends TestCase
 
         $retur->detailRetur()->create([
             'detail_penjualan_id' => $detail1->id,
-            'harga' => 800000,
+            'nominal_refund' => 800000,
             'alasan' => 'Salah ukuran',
         ]);
 
@@ -228,7 +228,7 @@ class ReturTest extends TestCase
 
         $retur->detailRetur()->create([
             'detail_penjualan_id' => $detail1->id,
-            'harga' => 800000,
+            'nominal_refund' => 800000,
             'alasan' => 'Salah ukuran',
         ]);
 
@@ -275,7 +275,7 @@ class ReturTest extends TestCase
 
         $retur->detailRetur()->create([
             'detail_penjualan_id' => $detail1->id,
-            'harga' => 800000,
+            'nominal_refund' => 800000,
             'alasan' => 'Salah ukuran',
         ]);
 
@@ -302,7 +302,7 @@ class ReturTest extends TestCase
 
         $retur->detailRetur()->create([
             'detail_penjualan_id' => $detail1->id,
-            'harga' => 800000,
+            'nominal_refund' => 800000,
             'alasan' => 'Salah ukuran',
         ]);
 

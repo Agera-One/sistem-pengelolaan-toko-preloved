@@ -81,7 +81,7 @@
                     @foreach ($retur->detailRetur as $detail)
                         <tr>
                             <td class="px-4 py-2">{{ $detail->detailPenjualan->pakaian->kode }} — {{ $detail->detailPenjualan->pakaian->nama }}</td>
-                            <td class="px-4 py-2">{{ format_rupiah($detail->harga) }}</td>
+                            <td class="px-4 py-2">{{ format_rupiah($detail->nominal_refund) }}</td>
                             <td class="px-4 py-2">{{ $detail->alasan }}</td>
                         </tr>
                     @endforeach

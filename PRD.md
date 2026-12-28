@@ -32,7 +32,7 @@ Sistem ini adalah website untuk satu owner toko pakaian preloved, supaya semua p
 - Status pakaian: tersedia, lalu terjual. Pakaian yang diretur kembali tersedia dan bisa dijual lagi.
 - Pembayaran pembelian dan penjualan selalu lunas sekali bayar, senilai total. Tidak ada cicilan.
 - Total penjualan = jumlah harga jual + ongkir. Owner menalangi ongkir, lalu pelanggan membayar setelah barang tiba. Ongkir yang ditagih sama dengan yang dibayar ke kurir.
-- Refund retur memakai snapshot harga jual yang tercatat pada detail penjualan (`detail_penjualan.harga_jual`), bukan harga jual pakaian saat ini; perubahan `pakaian.harga_jual` di kemudian hari tidak mengubah snapshot tersebut. Nominal refund per pakaian (`detail_retur.harga`) diisi server dari snapshot itu dan tidak bisa diubah manual.
+- Refund retur memakai snapshot harga jual yang tercatat pada detail penjualan (`detail_penjualan.harga_jual`), bukan harga jual pakaian saat ini; perubahan `pakaian.harga_jual` di kemudian hari tidak mengubah snapshot tersebut. Nominal refund per pakaian (`detail_retur.nominal_refund`) diisi server dari snapshot itu dan tidak bisa diubah manual.
 - Transaksi yang sudah dibayar tidak bisa diubah. Untuk memperbaikinya, pembayaran dihapus lebih dulu.
 
 ### User stories dan kriteria penerimaan
@@ -76,8 +76,8 @@ Sistem ini adalah website untuk satu owner toko pakaian preloved, supaya semua p
 
 - Pilih penjualan, lalu pilih pakaian yang dikembalikan beserta alasan per pakaian.
 - Retur hanya bisa dicatat untuk penjualan yang sudah dibayar, apa pun metodenya, dan satu barang terjual hanya bisa diretur sekali.
-- Refund per pakaian = snapshot harga jual saat penjualan (`detail_penjualan.harga_jual`), disimpan di `detail_retur.harga` sebagai nominal refund item. Nilainya terisi otomatis di server, tidak bisa diubah manual, dan hanya berfungsi sebagai snapshot; perubahan `pakaian.harga_jual` di kemudian hari tidak mengubahnya, dan ongkir tidak ikut direfund.
-- Total refund = jumlah nominal refund seluruh pakaian yang diretur (Σ `detail_retur.harga`), berlaku untuk semua metode pembayaran. Metode refund dipilih manual dan boleh berbeda dari metode pembayaran asli; COD diperlakukan sebagai tunai.
+- Refund per pakaian = snapshot harga jual saat penjualan (`detail_penjualan.harga_jual`), disimpan di `detail_retur.nominal_refund` sebagai nominal refund item. Nilainya terisi otomatis di server, tidak bisa diubah manual, dan hanya berfungsi sebagai snapshot; perubahan `pakaian.harga_jual` di kemudian hari tidak mengubahnya, dan ongkir tidak ikut direfund.
+- Total refund = jumlah nominal refund seluruh pakaian yang diretur (Σ `detail_retur.nominal_refund`), berlaku untuk semua metode pembayaran. Metode refund dipilih manual dan boleh berbeda dari metode pembayaran asli; COD diperlakukan sebagai tunai.
 - Pakaian yang diretur kembali berstatus tersedia. Kode RTR dibuat otomatis.
 
 **US-08 Laporan.** Sebagai owner, saya ingin laporan yang mudah dibaca agar paham kondisi uang toko.
@@ -93,7 +93,7 @@ Sistem ini adalah website untuk satu owner toko pakaian preloved, supaya semua p
 | Rekap jual dan beli | Daftar dan total transaksi per periode, termasuk yang belum dibayar |
 | Stok pakaian | Jumlah tersedia, terjual, diretur, dan total modal pakaian tersedia |
 
-Refund pada laporan laba rugi memakai `retur.total_refund`, yaitu jumlah snapshot `detail_retur.harga`, sehingga tidak berubah mengikuti harga jual pakaian saat ini.
+Refund pada laporan laba rugi memakai `retur.total_refund`, yaitu jumlah snapshot `detail_retur.nominal_refund`, sehingga tidak berubah mengikuti harga jual pakaian saat ini.
 
 **US-09 Dashboard.** Sebagai owner, saya ingin ringkasan saat masuk agar langsung tahu yang perlu ditindaklanjuti.
 
@@ -132,7 +132,7 @@ Sistem melanjutkan kode yang sudah ada: aplikasi web Laravel 12 dengan tampilan 
 | pembelian, pembayaran\_pembelian | Tanggal, total atau nominal, status, metode |  |
 | pakaian | Kode, nama, kategori, ukuran, harga beli dan jual, status |  |
 | penjualan, detail\_penjualan, pembayaran\_penjualan | Pakaian terjual, subtotal, ongkir, total, metode | — |
-| retur, detail\_retur | Tanggal, total dan metode refund, alasan per pakaian; snapshot nominal refund per pakaian (`detail_retur.harga` = `detail_penjualan.harga_jual`) | Metode refund boleh kosong; nominal refund tidak bisa diubah manual |
+| retur, detail\_retur | Tanggal, total dan metode refund, alasan per pakaian; snapshot nominal refund per pakaian (`detail_retur.nominal_refund` = `detail_penjualan.harga_jual`) | Metode refund boleh kosong; nominal refund tidak bisa diubah manual |
 
 ### Keamanan dan privasi
 
@@ -150,7 +150,7 @@ Diperbarui 29 Desember 2026 berdasarkan kode aktual.
 | Login, supplier, pelanggan, pakaian | Sudah ada; kunci login setelah 5 kali gagal belum ada |
 | Pembelian dan pembayarannya | Sudah ada; guard agar transaksi sudah bayar terkunci belum ada, dan `harga_beli` pakaian berriwayat yang kembali `tersedia` (mis. hasil retur) belum terkunci |
 | Penjualan dan pembayarannya | Sudah ada; belum ada validasi server pakaian tersedia, guard transaksi sudah bayar, dan nota cetak/unduh |
-| Retur | Sudah ada lengkap (US-07): snapshot `detail_retur.harga`, total refund, metode refund boleh kosong, guard hapus/ubah |
+| Retur | Sudah ada lengkap (US-07): snapshot `detail_retur.nominal_refund`, total refund, metode refund boleh kosong, guard hapus/ubah |
 | Dashboard | Sudah ada (US-09) |
 | Laporan | Sudah ada (US-08): laba rugi, pemasukan dan pengeluaran, rekap jual dan beli, stok pakaian |
 
