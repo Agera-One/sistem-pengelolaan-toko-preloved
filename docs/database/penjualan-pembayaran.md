@@ -35,8 +35,8 @@ Fungsi: header transaksi penjualan ke pelanggan.
 - **Enum `PenjualanStatus`**: `belum bayar`, `sudah bayar`.
 - **State transition**: `belum bayar` -> `sudah bayar` saat `pembayaran_penjualan` dibuat/diubah; kembali `belum bayar` saat pembayaran dihapus (`PembayaranObserver`).
 - **Kode otomatis**: `CodeGeneratorService::penjualan()` prefix `JUA`, dipanggil di dalam `DB::transaction()` pada `PenjualanService::store`.
-- **Aturan bisnis (aktual)**: `subtotal = Σ items.harga_jual`; `ongkir` dari input (`prepareForValidation` mengubah kosong/null jadi 0), validasi `min:0`; `total = subtotal + ongkir`; semuanya dihitung server-side. Update menghapus seluruh detail (per model, memicu observer -> pakaian lama `tersedia`) lalu membuat ulang detail dari input (`pakaian` baru `terjual`). Destroy menghapus detail (memulihkan pakaian) lalu penjualan. `create` menampilkan pakaian `tersedia`; `edit` menampilkan pakaian `tersedia` + pakaian milik penjualan ini.
-- **Target PRD / Gap**: (1) `[TARGET PRD US-05]` server menolak pakaian yang sudah terjual — **belum ada** validasi status/`Rule::exists` berstatus `tersedia` di `PenjualanRequest`, dan tidak ada `lockForUpdate` saat cek stok (risiko double-sale). (2) `[TARGET PRD]` transaksi sudah bayar terkunci dari edit/hapus sampai pembayaran dihapus — **belum ada guard** di controller/service. (3) `[TARGET PRD US-05]` nota bisa dicetak/diunduh — **belum ada** view cetak/PDF (`resources/views/pages/penjualan/` tidak memuat cetak/print). (4) `[TARGET PRD]` ongkir ditagih sama dengan dibayar ke kurir — hanya satu kolom `ongkir`, tidak ada integrasi kurir (non-goal).
+- **Aturan bisnis (aktual)**: `subtotal = Σ items.harga_jual`; `ongkir` dari input (`prepareForValidation` mengubah kosong/null jadi 0), validasi `min:0`; `total = subtotal + ongkir`; semuanya dihitung server-side. `PenjualanRequest` menolak `pakaian_id` yang statusnya bukan `tersedia` (saat update, item milik penjualan ini tetap diizinkan); `PenjualanService::store()`/`update()` mengunci baris `pakaian` dengan `lockForUpdate` dan memverifikasi jumlah/statusnya sebelum menyimpan detail. Update menghapus seluruh detail (per model, memicu observer -> pakaian lama `tersedia`) lalu membuat ulang detail dari input (`pakaian` baru `terjual`). Destroy menolak bila ada retur atau status `sudah bayar`, lalu menghapus detail (memulihkan pakaian) dan penjualan. `create` menampilkan pakaian `tersedia`; `edit` menampilkan pakaian `tersedia` + pakaian milik penjualan ini. `edit`/`update`/`destroy` transaksi `sudah bayar` ditolak di server (`ValidationException` + redirect error) sampai pembayaran dihapus.
+- **Target PRD / Gap**: (1) `[TARGET PRD US-05]` nota bisa dicetak/diunduh — **belum ada** view cetak/PDF (`resources/views/pages/penjualan/` tidak memuat cetak/print). (2) `[TARGET PRD]` ongkir ditagih sama dengan dibayar ke kurir — hanya satu kolom `ongkir`, tidak ada integrasi kurir (non-goal).
 - **Gotchas AI**: `$guarded = []`; `Searchable` (`kode`, relasi `pelanggan.nama`), `Filterable` (`status`), `HasDateRange` (`tanggal`). `store`/`update` memakai `forceCreate`/`forceFill`.
 
 ## Tabel `detail_penjualan`
@@ -83,10 +83,10 @@ Fungsi: pelunasan penuh satu transaksi penjualan (maksimal satu pembayaran per p
 | Item | Status |
 |---|---|
 | US-05 simpan penjualan mengubah pakaian -> terjual; hapus/keluarkan item -> tersedia | Ada (via observer per model) |
-| US-05 server menolak pakaian sudah terjual | **Belum ada** (hanya `exists` + `distinct`) |
+| US-05 server menolak pakaian sudah terjual | Ada — `PenjualanRequest` cek status `tersedia`; `PenjualanService::store()/update()` cek jumlah baris pakaian terkunci |
 | US-05 ongkir Rp0 diperbolehkan | Ada (`prepareForValidation` default 0) |
 | US-05 nota cetak/unduh | **Belum ada** |
 | US-06 nominal otomatis & terkunci, metode 3 enum, 1 pembayaran | Ada (UNIQUE + validasi) |
 | US-06 simpan/hapus pembayaran ubah status | Ada (observer) |
-| Transaksi sudah bayar terkunci | **Belum ada guard** |
+| Transaksi sudah bayar terkunci | Ada — `PenjualanService` (edit/update/destroy) + `PenjualanController` |
 | Kode dibuat dalam transaksi DB | Penjualan ya; pembayaran belum |
