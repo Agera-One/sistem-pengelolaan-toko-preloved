@@ -7,6 +7,15 @@ use App\Models\DetailRetur;
 
 class DetailReturObserver
 {
+    public function updating(DetailRetur $detailRetur): bool
+    {
+        if ($detailRetur->isDirty('nominal_refund')) {
+            throw new \RuntimeException('Kolom nominal_refund bersifat immutable dan tidak dapat diubah setelah record dibuat.');
+        }
+
+        return true;
+    }
+
     public function created(DetailRetur $detailRetur): void
     {
         $pakaian = $detailRetur->detailPenjualan?->pakaian;
