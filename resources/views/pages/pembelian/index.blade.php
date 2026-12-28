@@ -41,6 +41,14 @@
             <div class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
                 {{ session('error') }}
             </div>
+        @elseif ($errors->any())
+            <div class="mt-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-red-800" role="alert">
+                <ul class="list-inside list-disc">
+                    @foreach ($errors->unique() as $message)
+                        <li>{{ $message }}</li>
+                    @endforeach
+                </ul>
+            </div>
         @endif
 
         <div class="mt-6 overflow-hidden rounded-xl border border-stone-300 bg-white">
