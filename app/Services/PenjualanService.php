@@ -66,11 +66,7 @@ class PenjualanService
 
             $pakaianIds = $items->pluck('pakaian_id')->map(fn ($id) => (int) $id)->unique()->all();
 
-            Pakaian::query()
-                ->whereIn('id', $pakaianIds)
-                ->where('status', PakaianStatus::TERSEDIA->value)
-                ->lockForUpdate()
-                ->get();
+            $this->lockPakaianTersedia($pakaianIds);
 
             $penjualan = Penjualan::forceCreate([
                 'tanggal' => $data['tanggal'],
@@ -87,6 +83,8 @@ class PenjualanService
 
     public function edit(Penjualan $penjualan): array
     {
+        $this->assertBelumBayar($penjualan);
+
         $pakaian = Pakaian::where('status', PakaianStatus::TERSEDIA)
             ->orWhereIn('id', $penjualan->pakaian()->pluck('pakaian.id'))
             ->latest('id')
@@ -115,8 +113,14 @@ class PenjualanService
     public function update(Penjualan $penjualan, array $data): Penjualan
     {
         return DB::transaction(function () use ($penjualan, $data) {
+            $penjualan = Penjualan::query()->lockForUpdate()->findOrFail($penjualan->getKey());
+            $this->assertBelumBayar($penjualan);
+
             $items = collect($data['items']);
             $totals = $this->hitungTotal($items, $data['ongkir']);
+
+            $pakaianIds = $items->pluck('pakaian_id')->map(fn ($id) => (int) $id)->unique()->all();
+            $this->lockPakaianUntukUpdate($penjualan, $pakaianIds);
 
             $penjualan->forceFill([
                 'tanggal' => $data['tanggal'],
@@ -133,16 +137,67 @@ class PenjualanService
 
     public function destroy(Penjualan $penjualan)
     {
-        if ($penjualan->retur()->exists()) {
-            throw ValidationException::withMessages([
-                'penjualan' => 'Penjualan ini tidak dapat dihapus karena sudah ada retur yang terkait.',
-            ]);
-        }
-
         DB::transaction(function () use ($penjualan) {
+            $penjualan = Penjualan::query()->lockForUpdate()->findOrFail($penjualan->getKey());
+
+            if ($penjualan->retur()->exists()) {
+                throw ValidationException::withMessages([
+                    'penjualan' => 'Penjualan ini tidak dapat dihapus karena sudah ada retur yang terkait.',
+                ]);
+            }
+
+            $this->assertBelumBayar($penjualan);
+
             $penjualan->detailPenjualan()->get()->each(fn (DetailPenjualan $detail) => $detail->delete());
             $penjualan->delete();
         });
+    }
+
+    protected function lockPakaianTersedia(array $pakaianIds): void
+    {
+        $pakaian = Pakaian::query()
+            ->whereIn('id', $pakaianIds)
+            ->where('status', PakaianStatus::TERSEDIA->value)
+            ->lockForUpdate()
+            ->get();
+
+        if ($pakaian->count() !== count($pakaianIds)) {
+            throw ValidationException::withMessages([
+                'items' => 'Ada pakaian yang sudah terjual atau tidak tersedia.',
+            ]);
+        }
+    }
+
+    protected function lockPakaianUntukUpdate(Penjualan $penjualan, array $pakaianIds): void
+    {
+        $pakaianLama = $penjualan->detailPenjualan()
+            ->pluck('pakaian_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $pakaian = Pakaian::query()
+            ->whereIn('id', $pakaianIds)
+            ->lockForUpdate()
+            ->get();
+
+        $valid = $pakaian->count() === count($pakaianIds)
+            && $pakaian->every(fn (Pakaian $item) => $item->status === PakaianStatus::TERSEDIA
+                || in_array((int) $item->getKey(), $pakaianLama, true));
+
+        if (! $valid) {
+            throw ValidationException::withMessages([
+                'items' => 'Ada pakaian yang sudah terjual atau tidak tersedia.',
+            ]);
+        }
+    }
+
+    protected function assertBelumBayar(Penjualan $penjualan): void
+    {
+        if ($penjualan->status === PenjualanStatus::SUDAH_BAYAR) {
+            throw ValidationException::withMessages([
+                'penjualan' => 'Penjualan yang sudah dibayar tidak dapat diubah atau dihapus. Hapus pembayaran terlebih dahulu.',
+            ]);
+        }
     }
 
     protected function hitungTotal(Collection $items, $ongkir): array
