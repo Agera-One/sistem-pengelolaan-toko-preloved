@@ -12,7 +12,7 @@ class UpdateRequest extends PembelianRequest
     public function rules(): array
     {
         return $this->baseRules() + [
-            'items'      => $this->lockedPakaian()->isNotEmpty()
+            'items' => $this->lockedPakaian()->isNotEmpty()
                 ? 'nullable|array'
                 : 'required|array|min:1',
             'items.*.id' => 'nullable|integer',
@@ -34,7 +34,10 @@ class UpdateRequest extends PembelianRequest
     {
         return $this->lockedPakaian ??= $this->route('pembelian')
             ->pakaian()
-            ->where('status', '!=', PakaianStatus::TERSEDIA->value)
+            ->where(function ($query) {
+                $query->where('status', '!=', PakaianStatus::TERSEDIA->value)
+                    ->orWhereHas('detailPenjualan');
+            })
             ->get()
             ->keyBy('id');
     }
