@@ -53,7 +53,7 @@
 
         @if ($lockedIds)
             <p class="mt-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                Pada pakaian yang sudah terjual. Harga Beli tidak dapat diubah dan tidak dapat dihapus.
+                Pada pakaian yang sudah terjual atau memiliki riwayat penjualan, Harga Beli tidak dapat diubah dan pakaian tidak dapat dihapus.
             </p>
         @endif
 
@@ -169,7 +169,7 @@
                                             <input type="text" inputmode="numeric" autocomplete="off" data-money
                                                    name="items[{{ $i }}][harga_beli]" value="{{ $item['harga_beli'] ?? '' }}"
                                                    data-cell="harga_beli" placeholder="0"
-                                                   @if ($item['locked']) readonly tabindex="-1" title="Harga beli pakaian terjual tidak dapat diubah" @endif
+                                                   @if ($item['locked']) readonly tabindex="-1" title="Harga beli pakaian berriwayat tidak dapat diubah" @endif
                                                    @if ($errors->has("items.$i.harga_beli")) aria-invalid="true" @endif
                                                    @class([
                                                        'w-full rounded-lg border border-stone-300 py-2 pl-8 pr-2.5 placeholder:text-stone-400 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand aria-invalid:border-red-400 aria-invalid:focus:border-red-500 aria-invalid:focus:ring-red-500',
@@ -192,7 +192,7 @@
 
                                     <td class="px-2 py-2 text-center">
                                         @if ($item['locked'])
-                                            <span class="inline-flex h-9 w-9 items-center justify-center text-stone-400" title="Pakaian sudah terjual, tidak dapat dihapus" aria-label="Pakaian tidak dapat dihapus">
+                                            <span class="inline-flex h-9 w-9 items-center justify-center text-stone-400" title="Pakaian berriwayat penjualan tidak dapat dihapus" aria-label="Pakaian tidak dapat dihapus">
                                                 <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
                                             </span>
                                         @else
