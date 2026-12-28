@@ -54,9 +54,9 @@ Modul lengkap: model, migration, service, request, controller, observer, view, r
 | Satu retur per penjualan | Validasi di service: jika ada retur lain (kecuali `ignoreReturId`) → gagal. | |
 | Item tidak boleh diretur dua kali | Validasi UNIQUE `detail_retur.detail_penjualan_id` di migrasi + `lockAndValidateDetails` mengecek `existing->retur_id !== $returId`. | |
 | A1: Retur tidak boleh diubah/hapus jika item sudah dijual kembali | `ReturService::assertMutable()` memanggil `hasResoldItems()` → throw ValidationException. | |
-| A2: Kunci `harga_beli` item barruwayat | `PembelianService::update` memakai `Arr::except($attributes, ['harga_beli'])` untuk item terkunci. | |
-| Observer flip status `pakaian` ke `tersedia` setelah create/update/hapus retur | `DetailReturObserver` menangani sinkronisasi status. | |
-| `metode_refund` null → tampil `-` di UI | View edit/detail menampilkan `$retur->metode_refund ?? '-'`. | |
+| A2: Kunci `harga_beli` item berriwayat | `PembelianService::update` memakai `Arr::except($attributes, ['harga_beli'])`, `UpdateRequest::normalizeRow()` mengembalikan nilai lama, dan keduanya mengunci pakaian berstatus `!= tersedia` **atau** punya riwayat `detail_penjualan`; item berriwayat tidak bisa dihapus dari pembelian. | Sudah mencakup pakaian berriwayat yang kembali `tersedia` (mis. hasil retur). |
+| Observer sinkronisasi status pakaian saat retur dibuat/dihapus | `DetailReturObserver`: `created` → `tersedia` (jika tidak ada detail penjualan lain); `deleted` → `terjual` (jika tidak ada penjualan tersisa). | |
+| `metode_refund` null → tampil `-` di UI | Komponen `x-metode-pembayaran-badge` menampilkan `-` saat nilainya null. | |
 | Form create/edit retur penuh | View create menggunakan JS memilih barang dari penjualanOptions; view edit menampilkan item retur saat ini + textarea alasan. | |
 | Pembayaran penjualan destroy diblokir jika ada retur terkait | `PembayaranPenjualanController::destroy` cek `retur()->exists()` → throw ValidationException. | |
 | Penjualan destroy diblokir jika ada retur terkait | `PenjualanService::destroy` cek `retur()->exists()` → throw ValidationException. | |
