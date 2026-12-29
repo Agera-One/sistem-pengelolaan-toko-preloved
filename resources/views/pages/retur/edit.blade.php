@@ -53,6 +53,7 @@
                     <!-- Kode Penjualan (readonly di edit) -->
                     <div>
                         <label class="mb-2 block text-[12px] font-semibold text-stone-900">Kode Penjualan</label>
+                        <input type="hidden" name="penjualan_id" value="{{ $retur->penjualan_id }}">
                         <div class="flex items-center rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
                             <span class="flex-1 text-[14px] font-semibold text-stone-900 tabular-nums">{{ $retur->penjualan->kode }}</span>
                         </div>
@@ -63,10 +64,9 @@
             <!-- Kartu 2: Daftar Pakaian -->
             <section class="rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Daftar Pakaian</h2>
-                <!-- Header Tabel -->
                 <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto text-[11px] font-semibold uppercase tracking-wider text-stone-600 bg-stone-100 p-3 rounded-[10px] mb-2">
                     <div class="flex w-10 shrink-0 items-center justify-center">
-                        <span class="text-[11px]">Pilih</span>
+                        <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 text-brand focus:ring-brand/25">
                     </div>
                     <div class="w-[260px] shrink-0">Pakaian</div>
                     <div class="w-[140px] shrink-0 pr-6 text-right tabular-nums whitespace-nowrap">Nominal Refund</div>
@@ -77,7 +77,7 @@
                     @foreach ($retur->detailRetur as $detail)
                         <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto rounded-[12px] border border-stone-300 px-3 py-4 mb-3 bg-[#EDEEEA] transition-colors item-row" data-index="{{ $loop->index }}">
                             <div class="flex w-10 shrink-0 items-center justify-center">
-                                <input type="checkbox" class="item-checkbox h-[18px] w-[18px] rounded-[6px] border-stone-500 text-brand focus:ring-brand/25" data-index="{{ $loop->index }}" checked>
+                                <input type="checkbox" class="item-checkbox h-[18px] w-[18px] rounded-[6px] border-stone-500 accent-[#4A5A2A] focus:ring-brand/25" data-index="{{ $loop->index }}" checked>
                             </div>
                             <div class="flex w-[260px] shrink-0 flex-col gap-0.5 min-w-0">
                                 <span class="text-[14px] font-semibold text-stone-900 truncate" title="{{ $detail->detailPenjualan->pakaian->nama }}">
@@ -195,7 +195,8 @@
 const itemsData = @json($retur->detailRetur->pluck('nominal_refund')->values());
 
 function formatRupiah(value) {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
+    const formatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
+    return formatted.replace('Rp', 'Rp ');
 }
 
 function updateTotal() {
@@ -253,6 +254,21 @@ document.querySelectorAll('.item-checkbox').forEach((checkbox) => {
         syncRows();
     });
 });
+
+// Setup select all checkbox
+const selectAll = document.getElementById('select-all');
+if (selectAll) {
+    selectAll.addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.item-checkbox');
+        if (this.checked) {
+            checkboxes.forEach(cb => cb.checked = true);
+        } else {
+            checkboxes.forEach(cb => cb.checked = false);
+        }
+        updateTotal();
+        syncRows();
+    });
+}
 
 // Ketik alasan -> otomatis centang baris tersebut
 document.querySelectorAll('.alasan-input').forEach(input => {
