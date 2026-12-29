@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ReturRequest;
+use App\Http\Requests\UpdateReturRequest;
 use App\Models\Retur;
 use App\Services\ReturService;
 use Illuminate\Http\Request;
@@ -43,7 +44,7 @@ class ReturController extends Controller
         }
     }
 
-    public function update(ReturRequest $request, Retur $retur)
+    public function update(UpdateReturRequest $request, Retur $retur)
     {
         try {
             $this->returService->update($retur, $request->validated());
