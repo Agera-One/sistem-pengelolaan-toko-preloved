@@ -26,6 +26,8 @@ class ReturRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'penjualan_id.required' => 'Kode Penjualan wajib dipilih.',
+            'penjualan_id.exists' => 'Penjualan tidak valid.',
             'tanggal.required' => 'Tanggal retur wajib diisi.',
             'detail_items.required' => 'Tambahkan minimal satu item retur.',
             'detail_items.min' => 'Tambahkan minimal satu item retur.',
