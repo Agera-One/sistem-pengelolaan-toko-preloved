@@ -170,7 +170,7 @@
                 <!-- Total Refund -->
                 <div class="flex items-baseline justify-between gap-3">
                     <span class="text-[14px] font-semibold text-stone-900">Total Refund</span>
-                    <span id="total-refund" class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">Rp 0</span>
+                    <span id="total-refund" class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">Rp0</span>
                 </div>
 
                 <!-- Tombol Aksi -->
