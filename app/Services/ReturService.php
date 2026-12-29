@@ -105,10 +105,6 @@ class ReturService
             $this->assertEligiblePenjualan($retur->penjualan, $retur->id);
             $this->validateKronologi($retur->penjualan, $data['tanggal']);
 
-            if ((int) $data['penjualan_id'] !== (int) $retur->penjualan_id) {
-                $this->fail('penjualan_id', 'Penjualan retur tidak dapat dipindahkan.');
-            }
-
             $items = $this->lockAndValidateDetails($retur->penjualan, $data['detail_items'], $retur->id);
             $metodeRefund = $this->resolveMetodeRefund($data['metode_refund'] ?? null);
 
