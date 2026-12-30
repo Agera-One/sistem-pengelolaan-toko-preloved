@@ -132,7 +132,7 @@ Sistem melanjutkan kode yang sudah ada: aplikasi web Laravel 12 dengan tampilan 
 | pembelian, pembayaran\_pembelian | Tanggal, total atau nominal, status, metode |  |
 | pakaian | Kode, nama, kategori, ukuran, harga beli dan jual, status |  |
 | penjualan, detail\_penjualan, pembayaran\_penjualan | Pakaian terjual, subtotal, ongkir, total, metode | — |
-| retur, detail\_retur | Tanggal, total dan metode refund, alasan per pakaian; snapshot nominal refund per pakaian (`detail_retur.nominal_refund` = `detail_penjualan.harga_jual`) | Metode refund boleh kosong; nominal refund tidak bisa diubah manual |
+| retur, detail\_retur | Tanggal, total dan metode refund, alasan per pakaian; snapshot nominal refund per pakaian (`detail_retur.nominal_refund` = `detail_penjualan.harga_jual`) | Metode refund wajib diisi; nominal refund tidak bisa diubah manual |
 
 ### Keamanan dan privasi
 
@@ -150,7 +150,7 @@ Diperbarui 29 Desember 2026 berdasarkan kode aktual.
 | Login, supplier, pelanggan, pakaian | Sudah ada; kunci login setelah 5 kali gagal belum ada |
 | Pembelian dan pembayarannya | Sudah ada; guard agar transaksi sudah bayar terkunci belum ada, dan `harga_beli` pakaian berriwayat yang kembali `tersedia` (mis. hasil retur) belum terkunci |
 | Penjualan dan pembayarannya | Sudah ada; belum ada validasi server pakaian tersedia, guard transaksi sudah bayar, dan nota cetak/unduh |
-| Retur | Sudah ada lengkap (US-07): snapshot `detail_retur.nominal_refund`, total refund, metode refund boleh kosong, guard hapus/ubah |
+| Retur | Sudah ada lengkap (US-07): snapshot `detail_retur.nominal_refund`, total refund, metode refund wajib, guard hapus/ubah |
 | Dashboard | Sudah ada (US-09) |
 | Laporan | Sudah ada (US-08): laba rugi, pemasukan dan pengeluaran, rekap jual dan beli, stok pakaian |
 
