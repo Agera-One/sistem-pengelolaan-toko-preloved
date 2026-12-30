@@ -32,7 +32,7 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, PHP 8.4+,
 | penjualan | penjualan-pembayaran | Header penjualan ke pelanggan | id | Sebagian — lock sudah bayar & nota cetak belum ada | `penjualan-pembayaran.md` |
 | detail_penjualan | penjualan-pembayaran | Item pakaian terjual + snapshot harga | id | Sebagian — tanpa UNIQUE `(penjualan_id,pakaian_id)` | `penjualan-pembayaran.md` |
 | pembayaran_penjualan | penjualan-pembayaran | Pelunasan penuh 1 penjualan | id | Sesuai (UNIQUE FK, nominal terkunci, enum 3 metode) | `penjualan-pembayaran.md` |
-| retur | retur | Header retur/refund penjualan | id | Sudah ada — `metode_refund` nullable, UNIQUE `penjualan_id` | `retur.md` |
+| retur | retur | Header retur/refund penjualan | id | Sudah ada — `metode_refund` NOT NULL, UNIQUE `penjualan_id` | `retur.md` |
 | detail_retur | retur | Item terjual yang diretur + snapshot nominal refund (`harga`) + alasan | id | Sudah ada — UNIQUE `detail_penjualan_id`; `harga` tidak dapat diubah manual | `retur.md` |
 
 ## Tabel Framework Laravel (ringkas)
@@ -86,7 +86,7 @@ erDiagram
 
 ### Sudah Terverifikasi Sesuai / Sudah Diperbaiki
 - `PenjualanService` membuat/menghapus `detail_penjualan` per model → `DetailPenjualanObserver` sinkron `pakaian.status`; observer memakai `PakaianStatus::value`.
-- Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus. Modul retur (US-07) lengkap: controller/service/request/observer/route/view, UNIQUE `retur.penjualan_id` & `detail_retur.detail_penjualan_id`, `metode_refund` nullable.
+- Relasi retur: `Penjualan::retur()` = `hasMany(Retur::class,'penjualan_id')`; `detailRetur()` yang tidak valid sudah dihapus. Modul retur (US-07) lengkap: controller/service/request/observer/route/view, UNIQUE `retur.penjualan_id` & `detail_retur.detail_penjualan_id`, `metode_refund` NOT NULL.
 - Snapshot `detail_retur.nominal_refund`: diisi `ReturService::createDetails()` dari `detail_penjualan.harga_jual`, tidak diterima dari input `ReturRequest`, dan dibuat ulang dari `harga_jual` saat update — hanya berfungsi sebagai snapshot nominal refund.
 - UNIQUE FK `pembayaran_pembelian.pembelian_id` & `pembayaran_penjualan.penjualan_id` ada di migration create + validasi `Rule::unique` di FormRequest.
 - `Pembelian\UpdateRequest::lockedPakaian()` memakai `PakaianStatus::TERSEDIA->value`.
