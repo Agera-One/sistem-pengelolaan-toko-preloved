@@ -80,7 +80,7 @@
                 <!-- Header Tabel -->
                 <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto text-[11px] font-semibold uppercase tracking-wider text-stone-600 bg-stone-100 p-3 rounded-[10px] mb-2">
                     <div class="flex w-10 shrink-0 items-center justify-center">
-                        <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 text-brand focus:ring-brand/25">
+                        <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 accent-[#4A5A2A] focus:ring-brand/25">
                     </div>
                     <div class="w-[260px] shrink-0">Pakaian</div>
                     <div class="w-[140px] shrink-0 pr-6 text-right tabular-nums whitespace-nowrap">Nominal Refund</div>
@@ -170,7 +170,7 @@
                 <!-- Total Refund -->
                 <div class="flex items-baseline justify-between gap-3">
                     <span class="text-[14px] font-semibold text-stone-900">Total Refund</span>
-                    <span id="total-refund" class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">Rp0</span>
+                    <span id="total-refund" class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">{{ format_rupiah(0) }}</span>
                 </div>
 
                 <!-- Tombol Aksi -->
@@ -185,13 +185,14 @@
 
 <script>
 const penjualanOptions = @json($penjualanOptions);
-const itemsData = @json($detailItems ?? []);
 
 // Nilai per baris yang dipakai total/ringkasan diambil dari snapshot nominal_refund
 // bila tersedia, agar konsisten dengan Edit Retur dan tidak dihitung ulang dari harga.
 
 function formatRupiah(value) {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
+    const number = Math.trunc(Number(value) || 0);
+    const digits = Math.abs(number).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return 'Rp' + (number < 0 ? '-' : '') + digits;
 }
 
 function copyToClipboard(text, btn) {
@@ -207,14 +208,13 @@ function copyToClipboard(text, btn) {
 // State management
 let selectedItems = new Set();
 
-// Nilai snapshot nominal refund per baris item penjualan.
-// Karena properti ini tidak selalu ada pada payload penjualanOptions,
-// fallback ke item.harga sesuai perilaku lama.
-function nominalRefundOf(penjualan, index) {
-    const item = penjualan?.items?.[index];
+// Ambil nominal refund mentah (angka) dari item penjualan.
+// Payload penjualanOptions memakai key harga; nominal_refund/harga_jual tetap didukung.
+function nominalBaris(item) {
     if (!item) return 0;
-    const value = item.nominal_refund ?? item.harga;
-    const num = Number(value);
+    const raw = item.nominal_refund ?? item.harga ?? item.harga_jual ?? 0;
+    if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
+    const num = Number(String(raw).replace(/[^\d-]/g, ''));
     return Number.isFinite(num) ? num : 0;
 }
 
@@ -246,7 +246,7 @@ function renderItems(penjualanId) {
             <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
         `;
         countEl.textContent = '0 pakaian';
-        totalEl.textContent = 'Rp 0';
+        totalEl.textContent = formatRupiah(0);
         return;
     }
 
@@ -266,7 +266,7 @@ function renderItems(penjualanId) {
                     <span class="text-[12px] font-normal text-stone-600 tabular-nums">${item.kode}</span>
                 </div>
                 <div class="flex w-[140px] shrink-0 flex-col justify-center pr-6 text-[14px] font-semibold text-stone-900 tabular-nums whitespace-nowrap text-right">
-                    ${formatRupiah(item.nominal_refund ?? item.harga)}
+                    ${formatRupiah(nominalBaris(item))}
                 </div>
                 <div class="min-w-0 flex-1">
                     <input type="text" name="detail_items[${index}][alasan]" data-index="${index}" value="${alasan}" placeholder="Masukkan alasan retur..." aria-label="Alasan retur untuk ${item.nama}"
@@ -319,11 +319,12 @@ function updateUI() {
     const totalEl = document.getElementById('total-refund');
     const placeholder = document.getElementById('ringkasan-placeholder');
     const btnSimpan = document.getElementById('btn-simpan');
-    const container = document.getElementById('barangs-retur');
 
+    // Karena properti nominal_refund tidak selalu dikirim payload penjualan
+    // (pemetaan hanya harga), ambil snapshot dari nilai numerik mentah.
     const penjualan = penjualanOptions.find(p => p.id == document.getElementById('penjualan_id').value);
     const totalRefund = Array.from(selectedItems).reduce((sum, index) => {
-        return sum + nominalRefundOf(penjualan, index);
+        return sum + nominalBaris(penjualan?.items?.[index]);
     }, 0);
 
     // Update ringkasan items
@@ -336,16 +337,15 @@ function updateUI() {
             <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
         `;
         countEl.textContent = '0 pakaian';
-        totalEl.textContent = 'Rp 0';
+        totalEl.textContent = formatRupiah(0);
     } else {
         let itemsHtml = '';
-        const penjualan = penjualanOptions.find(p => p.id == document.getElementById('penjualan_id').value);
         Array.from(selectedItems).forEach(index => {
             const item = penjualan.items[index];
             itemsHtml += `
                 <div class="flex justify-between items-center">
                     <span class="text-[13px] text-stone-600 truncate min-w-0">${item.nama}</span>
-                    <span class="text-[13px] font-semibold text-stone-900 tabular-nums whitespace-nowrap shrink-0">${formatRupiah(item.nominal_refund ?? item.harga)}</span>
+                    <span class="text-[13px] font-semibold text-stone-900 tabular-nums whitespace-nowrap shrink-0">${formatRupiah(nominalBaris(item))}</span>
                 </div>
             `;
         });
@@ -367,7 +367,6 @@ function updateUI() {
         }
     });
 
-    const allChecked = container.querySelectorAll('.item-checkbox');
     const all = document.getElementById('select-all');
     updateIndeterminateState();
 }
@@ -376,9 +375,11 @@ function updateIndeterminateState() {
     const container = document.getElementById('barangs-retur');
     const all = document.getElementById('select-all');
     if (!container || !all) return;
-    const allChecked = container.querySelectorAll('.item-checkbox');
-    all.checked = allChecked.length > 0 && Array.from(allChecked).every(cb => cb.checked);
-    all.indeterminate = allChecked.length > 0 && !Array.from(allChecked).every(cb => cb.checked);
+    const checkboxes = Array.from(container.querySelectorAll('.item-checkbox'));
+    const total = checkboxes.length;
+    const checked = checkboxes.filter(cb => cb.checked).length;
+    all.checked = total > 0 && checked === total;
+    all.indeterminate = checked > 0 && checked < total;
 }
 
 // Saat submit, matikan input baris yang belum dicentang supaya tidak ikut terkirim.
@@ -423,9 +424,11 @@ if (!selectedLabel && initialSelectedId) selectedLabel = initialSelectedId;
 
 function syncCombobox() {
     penjualanSearch.value = selectedLabel;
-    // Tombol clear hanya ada jika pilihan valid dan ada di daftar.
+    // Tombol clear opsional: hanya ada bila markupnya disertakan.
     const hasValidSelection = penjualanOptions.some(function (p) { return p.label === selectedLabel; });
-    penjualanClear.classList.toggle('hidden', !hasValidSelection);
+    if (penjualanClear) {
+        penjualanClear.classList.toggle('hidden', !hasValidSelection);
+    }
 }
 
 function cbOpenDropdown() {
@@ -504,16 +507,6 @@ function cbRenderFilter(query) {
             (selected ? '<svg class="h-4 w-4 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>' : '') +
             '</li>';
     }).join('');
-
-    Array.from(penjualanList.querySelectorAll('li[role="option"]')).forEach(function (el, i) {
-        el.addEventListener('click', function () {
-            cbSelectOption({ id: el.dataset.id, label: el.dataset.label });
-        });
-        el.addEventListener('mouseenter', function () {
-            cbActive = i;
-            highlightActive();
-        });
-    });
 }
 
 function highlightActive() {
@@ -528,8 +521,11 @@ function highlightActive() {
     });
 }
 
-// Event: buka dropdown saat klik / ketik
+// Event: buka dropdown saat klik / fokus / ketik
 penjualanSearch.addEventListener('click', function () {
+    cbOpenDropdown();
+});
+penjualanSearch.addEventListener('focus', function () {
     cbOpenDropdown();
 });
 penjualanSearch.addEventListener('input', function () {
@@ -560,17 +556,19 @@ penjualanSearch.addEventListener('keydown', function (e) {
     }
 });
 
-// Event: tutup dropdown saat klik di luar area combobox
+// Event: tutup dropdown saat klik di luar area combobox/listbox
 document.addEventListener('click', function (e) {
-    if (cbOpen && !penjualanCombobox.contains(e.target)) {
+    if (cbOpen && !penjualanCombobox.contains(e.target) && !penjualanListbox.contains(e.target)) {
         cbCloseDropdown();
     }
 });
 
-// Event: hapus pilihan (tombol ×)
-penjualanClear.addEventListener('click', function () {
-    cbClearSelection();
-});
+// Event: hapus pilihan (tombol ×) hanya bila tombol tersedia
+if (penjualanClear) {
+    penjualanClear.addEventListener('click', function () {
+        cbClearSelection();
+    });
+}
 
 // Event: klik opsi di dropdown
 penjualanList.addEventListener('click', function (e) {
