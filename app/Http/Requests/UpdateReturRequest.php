@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\MetodePembayaran;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateReturRequest extends FormRequest
 {
@@ -16,7 +18,7 @@ class UpdateReturRequest extends FormRequest
         return [
             'penjualan_id' => 'required|exists:penjualan,id',
             'tanggal' => 'required|date',
-            'metode_refund' => 'nullable|in:tunai,ewallet,bank',
+            'metode_refund' => ['required', Rule::enum(MetodePembayaran::class)],
             'detail_items' => 'required|array|min:1',
             'detail_items.*.detail_penjualan_id' => 'required|distinct|integer',
             'detail_items.*.alasan' => 'required|string|max:255',
@@ -35,7 +37,8 @@ class UpdateReturRequest extends FormRequest
             'detail_items.*.detail_penjualan_id.distinct' => 'Ada item yang dipilih lebih dari satu kali.',
             'detail_items.*.alasan.required' => 'Alasan retur wajib diisi.',
             'detail_items.*.alasan.max' => 'Alasan retur maksimal 255 karakter.',
-            'metode_refund.in' => 'Metode refund tidak valid.',
+            'metode_refund.required' => 'Metode refund wajib dipilih.',
+            'metode_refund.enum' => 'Metode refund tidak valid.',
         ];
     }
 }
