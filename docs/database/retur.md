@@ -16,7 +16,7 @@ Fungsi: header retur/refund untuk satu penjualan (maksimal satu retur per penjua
 | kode | char(15) | no | - | UNIQUE | `RTR-YYYYMM-0001` |
 | tanggal | date | no | - | index `idx_retur_tanggal` | cast `date`; `penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` |
 | total_refund | int unsigned | no | - | - | selalu = Σ snapshot `detail_retur.nominal_refund` |
-| metode_refund | varchar(255) | yes | null | - | nullable; cast enum `MetodePembayaran`; UI menampilkan `-` saat null |
+| metode_refund | varchar(255) | no | - | - | wajib; cast enum `MetodePembayaran` (`tunai`/`ewallet`/`bank`) |
 | created_at, updated_at | timestamp | yes | null | - | |
 
 ### Tabel `detail_retur`
@@ -49,7 +49,8 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 - `2026_09_21_000009_create_retur_table.php`: tabel `retur`.
 - `2026_09_21_000012_create_detail_retur_table.php`: tabel `detail_retur` (termasuk kolom `harga` dan `alasan`).
-- `2026_12_24_000001_alter_retur_table.php`: `metode_refund` nullable, UNIQUE `retur_penjualan_id_unique` (meliputi `kode` tetap UNIQUE & `metode_refund` boleh null).
+- `2026_12_24_000001_alter_retur_table.php`: sempat menjadikan `metode_refund` nullable dan menambah UNIQUE `retur_penjualan_id_unique`.
+- `2026_12_30_000001_alter_metode_refund_not_null_on_retur_table.php`: mengembalikan `metode_refund` menjadi NOT NULL.
 - `2026_12_24_000002_alter_detail_retur_table.php`: UNIQUE `detail_retur_detail_penjualan_id_unique` pada `detail_penjualan_id`.
 - `2026_12_25_000001_add_report_indexes_to_transaksi_tables.php`: index `retur(tanggal)`, `retur(penjualan_id)`, `detail_retur(retur_id)`, `detail_retur(detail_penjualan_id)`.
 
@@ -62,11 +63,11 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 
 ### Service (terintegrasi guard)
 
-- `app/Services/ReturService.php`: `index`, `show`, `create`, `store` (DB transaction, `lockForUpdate`, validasi kronologi R4/B2, snapshot `harga` dari `detail_penjualan.harga_jual`, `total_refund = Σ detail_retur.nominal_refund`), `edit`, `update` (tolak pindah `penjualan_id`, resolve metode refund ke enum atau null, buat ulang detail dengan snapshot `harga` dari `detail_penjualan.harga_jual`), `destroy` (assertMutable — blokir jika pakaian sudah dijual kembali). Sinkronisasi `pakaian.status` ditangani `DetailReturObserver`.
+- `app/Services/ReturService.php`: `index`, `show`, `create`, `store` (DB transaction, `lockForUpdate`, validasi kronologi R4/B2, snapshot `harga` dari `detail_penjualan.harga_jual`, `total_refund = Σ detail_retur.nominal_refund`), `edit`, `update` (tolak pindah `penjualan_id`, wajib metode refund enum via `MetodePembayaran::from`, buat ulang detail dengan snapshot `nominal_refund` dari `detail_penjualan.harga_jual`), `destroy` (assertMutable — blokir jika pakaian sudah dijual kembali). Sinkronisasi `pakaian.status` ditangani `DetailReturObserver`.
 
 ### Request (validasi)
 
-- `app/Http/Requests/ReturRequest.php`: `penjualan_id` required|exists, `tanggal` required|date, `metode_refund` nullable|in:tunai,ewallet,bank, `detail_items` required|array|min:1, `detail_items.*.detail_penjualan_id` required|distinct|integer, `detail_items.*.alasan` required|string|max:255. **Tidak ada input `harga`/`nominal_refund`.**
+- `app/Http/Requests/ReturRequest.php`: `penjualan_id` required|exists, `tanggal` required|date, `metode_refund` required|`Rule::enum(MetodePembayaran::class)`, `detail_items` required|array|min:1, `detail_items.*.detail_penjualan_id` required|distinct|integer, `detail_items.*.alasan` required|string|max:255. **Tidak ada input `harga`/`nominal_refund`.**
 
 ### Controller (alur lengkap)
 
@@ -94,14 +95,14 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 | Refund per item = snapshot `detail_penjualan.harga_jual`; `detail_retur.nominal_refund` tidak bisa diubah manual | `ReturService::createDetails()` mengisi `harga => $detail->harga_jual`; `ReturRequest` tidak menerima `harga`/`nominal_refund`; `update()` membuat ulang detail dari `detail_penjualan.harga_jual`. | `detail_retur.nominal_refund` hanya berfungsi sebagai snapshot historis; `total_refund = Σ detail_retur.nominal_refund`. |
 | `pembayaran_penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari)` (inklusif) | `ReturService::validateKronologi()` mengecek: `tanggal >= penjualan`, `tanggal >= pembayaran` (jika ada), `tanggal <= min(hari ini, penjualan + 5)`. | |
 | HPP Laba Rugi: Σ `pakaian.harga_beli` detail_penjualan − Σ detail_retur, berdasarkan `detail_penjualan_id` | `LaporanLabaRugiService::labaRugi()` menghitung HPP penjualan dan HPP retur berbasis `detail_penjualan_id`; refund dari `retur.total_refund` (snapshot `detail_retur.nominal_refund`). | Harga beli memakai nilai saat ini (tidak ada snapshot modal). |
-| `metode_refund` nullable; UNIQUE `retur.penjualan_id`; UNIQUE `detail_retur.detail_penjualan_id` | Migrasi 000001 (nullable metode_refund + UNIQUE penjualan_id) & 000002 (UNIQUE detail_penjualan_id) diterapkan ke DB. | |
+| `metode_refund` NOT NULL; UNIQUE `retur.penjualan_id`; UNIQUE `detail_retur.detail_penjualan_id` | Migrasi 000001 (UNIQUE penjualan_id), 000002 (UNIQUE detail_penjualan_id), dan 2026_12_30 (metode_refund NOT NULL) diterapkan ke DB. | |
 | Retur hanya untuk penjualan `sudah bayar` | `ReturService::assertEligiblePenjualan()` memverifikasi `status === SUDAH_BAYAR` dan tidak ada retur lain. | |
 | Satu retur per penjualan | Validasi di service: jika ada retur lain (kecuali `ignoreReturId`) → gagal. | |
 | Item tidak boleh diretur dua kali | Validasi UNIQUE `detail_retur.detail_penjualan_id` di migrasi + `lockAndValidateDetails` mengecek `existing->retur_id !== $returId`. | |
 | A1: Retur tidak boleh diubah/hapus jika item sudah dijual kembali | `ReturService::assertMutable()` memanggil `hasResoldItems()` → throw ValidationException. | |
 | A2: Kunci `harga_beli` item berriwayat | `PembelianService::update` memakai `Arr::except($attributes, ['harga_beli'])` dan `UpdateRequest::normalizeRow()` mengembalikan nilai lama untuk pakaian berstatus `!= tersedia`. | Gap: pakaian berriwayat yang kembali `tersedia` (mis. hasil retur) belum terkunci. |
 | Observer sinkronisasi status pakaian saat retur dibuat/dihapus | `DetailReturObserver`: `created` → `tersedia` (jika tidak ada detail penjualan lain); `deleted` → `terjual` (jika tidak ada penjualan tersisa). | |
-| `metode_refund` null → tampil `-` di UI | Komponen `x-metode-pembayaran-badge` menampilkan `-` saat nilainya null. | |
+| `metode_refund` wajib dipilih di form create/edit | Validasi `ReturRequest` & `UpdateReturRequest` mewajibkan `metode_refund` enum `MetodePembayaran`; pilihan radio mempertahankan `old()`. | |
 | Form create/edit retur penuh | View create menggunakan JS memilih barang dari penjualanOptions; view edit menampilkan item retur saat ini + textarea alasan. | |
 | Pembayaran penjualan destroy diblokir jika ada retur terkait | `PembayaranPenjualanController::destroy` cek `retur()->exists()` → throw ValidationException. | |
 | Penjualan destroy diblokir jika ada retur terkait | `PenjualanService::destroy` cek `retur()->exists()` → throw ValidationException. | |
@@ -118,5 +119,5 @@ Fungsi: item penjualan yang diretur beserta snapshot nominal refund dan alasan p
 - Gunakan `lockForUpdate` di service saat lock detail penjualan & pakaian untuk mencegah race condition retur ganda.
 - `CodeGeneratorService::retur()` pakai prefix `RTR` pola `RTR-YYYYMM-0001`.
 - `format_rupiah()` untuk output nilai uang; `PakaianStatus::badgeColor()` untuk warna badge status.
-- `metode_refund` null tampil `-` di view; hindari `null` di form validation — gunakan `nullable|in:tunai,ewallet,bank`.
+- `metode_refund` NOT NULL dan wajib dipilih — gunakan `required` + `Rule::enum(MetodePembayaran::class)`; di service gunakan `MetodePembayaran::from()`.
 - Jangan lupa `withErrors` di controller saat `ValidationException` agar pesan muncul di view.
