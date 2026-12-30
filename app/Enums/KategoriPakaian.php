@@ -11,11 +11,11 @@ enum KategoriPakaian: string
 
     public function label(): string
     {
-        return match($this) {
-            self::ATASAN    => 'Atasan',
-            self::BAWAHAN   => 'Bawahan',
-            self::TERUSAN   => 'Terusan',
-            self::LUARAN    => 'Luaran',
+        return match ($this) {
+            self::ATASAN => __('enums.kategori_pakaian.atasan'),
+            self::BAWAHAN => __('enums.kategori_pakaian.bawahan'),
+            self::TERUSAN => __('enums.kategori_pakaian.terusan'),
+            self::LUARAN => __('enums.kategori_pakaian.luaran'),
         };
     }
 }
