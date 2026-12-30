@@ -24,7 +24,7 @@ Sistem pengelolaan toko pakaian preloved **single-owner** (Laravel 12, Blade, Ta
 | **R3.1 — Syarat retur** | Hanya `penjualan.status = sudah bayar` yang boleh diretur. |
 | **R3.2 / C1.4 — Guard pembayaran saat retur ada** | `pembayaran_penjualan` **wajib diblokir hapus** jika masih ada `retur` terkait. User wajib menghapus retur terlebih dahulu. |
 | **R4 (revisi) — Batas waktu & validasi tanggal retur** | `retur.tanggal` wajib: `penjualan.tanggal <= retur.tanggal <= min(hari ini, penjualan.tanggal + 5 hari, inklusif)`. Retur **maksimal 5 hari setelah tanggal penjualan**. Contoh: nota 1 Des → retur paling lambat 6 Des. |
-| **R5 — `metode_refund` nullable** | Ubah kolom `retur.metode_refund` menjadi **nullable** + cast nullable; UI menampilkan `-` saat `metode_refund` kosong/null. |
+| **R5 (revisi) — `metode_refund` wajib** | Kolom `retur.metode_refund` **NOT NULL**; form create/edit wajib memilih metode refund (`tunai`/`ewallet`/`bank`), validasi `required` + enum `MetodePembayaran`. |
 | **R6 — Pemetaan "COD"** | "COD" dipetakan ke `tunai` — tidak perlu nilai enum atau kolom baru. |
 | **R7 — Rumus refund & snapshot `detail_retur.nominal_refund`** | `total_refund = Σ detail_retur.nominal_refund` untuk semua metode pembayaran (ewallet, bank, tunai; COD dipetakan ke tunai). `detail_retur.nominal_refund` adalah nominal refund per item (kolom aktual; berperan sebagai `nominal_refund`) dan **wajib sama dengan snapshot `detail_penjualan.harga_jual`** (harga jual yang berlaku saat penjualan). Nilainya disalin otomatis oleh server saat retur dicatat, tidak pernah diterima dari input, **tidak boleh diubah manual** saat create/update, dan hanya berfungsi sebagai snapshot historis. Saat edit retur, nominal tetap dihitung dari `detail_penjualan.harga_jual` item terpilih, bukan dari input. Perubahan `pakaian.harga_jual` di kemudian hari tidak mengubah `detail_penjualan.harga_jual` maupun `detail_retur.nominal_refund`. `metode_refund` dipilih manual dan boleh berbeda dari metode pembayaran asli. Ongkir tidak ikut direfund. |
 | **R8 — Finalitas & fitur turunan** | Retur boleh diubah atau dihapus jika salah input; observer sinkronkan `pakaian.status` otomatis. Tersedia halaman Detail Retur (read-only, tanpa cetak). Tambah Retur halaman penuh (`DESIGN.md §6.8`). Dropdown penjualan hanya menampilkan yang `sudah bayar` dan punya item belum diretur. |
@@ -206,8 +206,8 @@ Tidak perlu menambahkan `print:hidden` global pada rilis ini (selaras L8). Jika 
 ## 5. Roadmap Fase Pengerjaan
 
 ### Phase 1 — Retur & Guard Existing
-- Migrasi baru: `retur.metode_refund` nullable, UNIQUE `retur.penjualan_id`, UNIQUE `detail_retur.detail_penjualan_id`
-- Model/relasi `Retur`, `DetailRetur` (nullable cast, relasi tambahan)
+- Migrasi baru: UNIQUE `retur.penjualan_id`, UNIQUE `detail_retur.detail_penjualan_id`, `retur.metode_refund` NOT NULL (revisi R5)
+- Model/relasi `Retur`, `DetailRetur` (cast enum `MetodePembayaran`, relasi tambahan)
 - Controller/Service/Request untuk Retur (index, create, store, show, edit, update, destroy)
 - View: Daftar Retur, Tambah Retur, Detail Retur (mengikuti `DESIGN.md §6.8`)
 - Observer retur: sinkron `pakaian.status` saat retur dibuat/diubah/dihapus
