@@ -13,6 +13,7 @@ export default defineConfig({
                 'resources/js/pembelian.js',
                 'resources/js/penjualan.js',
                 'resources/js/pembayaran.js',
+                'resources/js/retur.js',
                 'resources/js/login.js',
             ],
             refresh: true,

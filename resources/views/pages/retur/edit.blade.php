@@ -28,6 +28,7 @@
     <form method="POST" action="{{ route('retur.update', $retur) }}" class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5" novalidate>
         @csrf
         @method('PUT')
+        <input type="hidden" id="retur-items-data" value="{{ json_encode($retur->detailRetur->pluck('nominal_refund')->values()) }}">
 
         <div class="lg:col-span-8 flex flex-col gap-5">
             <!-- Kartu 1: Informasi Retur -->
@@ -189,123 +190,8 @@
     </form>
 </div>
 
-<script>
-// Data untuk kalkulasi - nominal refund per item
-const itemsData = @json($retur->detailRetur->pluck('nominal_refund')->values());
-
-function formatRupiah(value) {
-    const number = Math.trunc(Number(value) || 0);
-    const digits = Math.abs(number).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
-    return 'Rp' + (number < 0 ? '-' : '') + digits;
-}
-
-function updateTotal() {
-    const checkboxes = document.querySelectorAll('.item-checkbox');
-    let total = 0;
-    let selectedCount = 0;
-
-    checkboxes.forEach((checkbox, index) => {
-        if (checkbox.checked) {
-            const nominal = Number(itemsData[index] || 0);
-            total += Number.isFinite(nominal) ? nominal : 0;
-            selectedCount++;
-        }
-    });
-
-    // Update total display
-    document.getElementById('total-refund').textContent = formatRupiah(total);
-
-    // Update ringkasan items visibility
-    const ringkasanItems = document.querySelectorAll('.ringkasan-item');
-    ringkasanItems.forEach((item, index) => {
-        const checkbox = document.querySelector(`.item-checkbox[data-index="${index}"]`);
-        if (checkbox && checkbox.checked) {
-            item.style.display = 'flex';
-        } else {
-            item.style.display = 'none';
-        }
-    });
-}
-
-// Sinkronkan gaya baris dan header "pilih semua" berdasarkan state checkbox
-function syncRows() {
-    document.querySelectorAll('.item-checkbox').forEach(checkbox => {
-        const row = checkbox.closest('.item-row');
-        if (checkbox.checked) {
-            row.classList.add('bg-[#EDEEEA]');
-            row.classList.remove('bg-white');
-        } else {
-            row.classList.remove('bg-[#EDEEEA]');
-            row.classList.add('bg-white');
-        }
-    });
-
-    const all = document.querySelectorAll('.item-checkbox');
-    const header = document.getElementById('select-all');
-    if (header) {
-        const total = all.length;
-        const checked = Array.from(all).filter(cb => cb.checked).length;
-        header.checked = total > 0 && checked === total;
-        header.indeterminate = checked > 0 && checked < total;
-    }
-}
-
-// Setup checkbox event listeners
-document.querySelectorAll('.item-checkbox').forEach((checkbox) => {
-    checkbox.addEventListener('change', function() {
-        updateTotal();
-        syncRows();
-    });
-});
-
-// Setup select all checkbox
-const selectAll = document.getElementById('select-all');
-if (selectAll) {
-    selectAll.addEventListener('change', function() {
-        const checkboxes = document.querySelectorAll('.item-checkbox');
-        if (this.checked) {
-            checkboxes.forEach(cb => cb.checked = true);
-        } else {
-            checkboxes.forEach(cb => cb.checked = false);
-        }
-        updateTotal();
-        syncRows();
-    });
-}
-
-// Ketik alasan -> otomatis centang baris tersebut
-document.querySelectorAll('.alasan-input').forEach(input => {
-    input.addEventListener('input', function() {
-        if (this.value.length > 0) {
-            const checkbox = this.closest('.item-row').querySelector('.item-checkbox');
-            if (checkbox && !checkbox.checked) {
-                checkbox.checked = true;
-            }
-        }
-        updateTotal();
-        syncRows();
-    });
-});
-
-// Saat submit, matikan input baris yang belum dicentang supaya tidak ikut terkirim.
-const returForm = document.querySelector('form[action*="retur"]');
-if (returForm) {
-    returForm.addEventListener('submit', function () {
-        document.querySelectorAll('.item-checkbox').forEach(checkbox => {
-            if (!checkbox.checked) {
-                const row = checkbox.closest('.item-row');
-                if (!row) return;
-                const alasanInput = row.querySelector('.alasan-input');
-                const hiddenInput = row.querySelector('.detail-id-hidden');
-                if (alasanInput) alasanInput.disabled = true;
-                if (hiddenInput) hiddenInput.disabled = true;
-            }
-        });
-    });
-}
-
-// Inisialisasi setelah semua elemen ada di DOM.
-updateTotal();
-syncRows();
-</script>
 @endsection
+
+@push('scripts')
+    @vite('resources/js/retur.js')
+@endpush
