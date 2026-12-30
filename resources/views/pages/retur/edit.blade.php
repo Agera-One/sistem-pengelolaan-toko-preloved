@@ -66,7 +66,7 @@
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Daftar Pakaian</h2>
                 <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto text-[11px] font-semibold uppercase tracking-wider text-stone-600 bg-stone-100 p-3 rounded-[10px] mb-2">
                     <div class="flex w-10 shrink-0 items-center justify-center">
-                        <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 text-brand focus:ring-brand/25">
+                        <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 accent-[#4A5A2A] focus:ring-brand/25">
                     </div>
                     <div class="w-[260px] shrink-0">Pakaian</div>
                     <div class="w-[140px] shrink-0 pr-6 text-right tabular-nums whitespace-nowrap">Nominal Refund</div>
@@ -195,8 +195,9 @@
 const itemsData = @json($retur->detailRetur->pluck('nominal_refund')->values());
 
 function formatRupiah(value) {
-    const formatted = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(value);
-    return formatted.replace('Rp', 'Rp ');
+    const number = Math.trunc(Number(value) || 0);
+    const digits = Math.abs(number).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return 'Rp' + (number < 0 ? '-' : '') + digits;
 }
 
 function updateTotal() {
@@ -206,7 +207,8 @@ function updateTotal() {
     
     checkboxes.forEach((checkbox, index) => {
         if (checkbox.checked) {
-            total += itemsData[index] || 0;
+            const nominal = Number(itemsData[index] || 0);
+            total += Number.isFinite(nominal) ? nominal : 0;
             selectedCount++;
         }
     });
@@ -242,8 +244,10 @@ function syncRows() {
     const all = document.querySelectorAll('.item-checkbox');
     const header = document.getElementById('select-all');
     if (header) {
-        header.checked = all.length > 0 && Array.from(all).every(cb => cb.checked);
-        header.indeterminate = all.length > 0 && !Array.from(all).every(cb => cb.checked);
+        const total = all.length;
+        const checked = Array.from(all).filter(cb => cb.checked).length;
+        header.checked = total > 0 && checked === total;
+        header.indeterminate = checked > 0 && checked < total;
     }
 }
 
