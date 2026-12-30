@@ -221,7 +221,6 @@ function nominalBaris(item) {
 function renderItems(penjualanId) {
     const container = document.getElementById('barangs-retur');
     const ringkasanContainer = document.getElementById('ringkasan-items');
-    const countEl = document.getElementById('count-selected');
     const totalEl = document.getElementById('total-refund');
     const placeholder = document.getElementById('ringkasan-placeholder');
 
@@ -241,12 +240,12 @@ function renderItems(penjualanId) {
         ringkasanContainer.innerHTML = `
             <div class="flex justify-between">
                 <span class="text-[13px] text-stone-600">Pakaian dipilih</span>
-                <span class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
+                <span id="count-selected" class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
             </div>
             <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
         `;
-        countEl.textContent = '0 pakaian';
         totalEl.textContent = formatRupiah(0);
+        updateIndeterminateState();
         return;
     }
 
@@ -294,28 +293,11 @@ function renderItems(penjualanId) {
         });
     });
 
-    // Setup select all checkbox
-    const selectAll = document.getElementById('select-all');
-    if (selectAll) {
-        selectAll.addEventListener('change', function() {
-            const checkboxes = container.querySelectorAll('.item-checkbox');
-            if (this.checked) {
-                selectedItems = new Set(penjualan.items.map((_, i) => i));
-                checkboxes.forEach(cb => cb.checked = true);
-            } else {
-                selectedItems.clear();
-                checkboxes.forEach(cb => cb.checked = false);
-            }
-            updateUI();
-        });
-    }
-
     updateUI();
 }
 
 function updateUI() {
     const ringkasanContainer = document.getElementById('ringkasan-items');
-    const countEl = document.getElementById('count-selected');
     const totalEl = document.getElementById('total-refund');
     const placeholder = document.getElementById('ringkasan-placeholder');
     const btnSimpan = document.getElementById('btn-simpan');
@@ -332,11 +314,10 @@ function updateUI() {
         ringkasanContainer.innerHTML = `
             <div class="flex justify-between">
                 <span class="text-[13px] text-stone-600">Pakaian dipilih</span>
-                <span class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
+                <span id="count-selected" class="text-[13px] font-semibold text-stone-900 tabular-nums">0 pakaian</span>
             </div>
             <p class="text-[12px] text-stone-500 italic">Pakaian yang dipilih beserta nominal refund-nya tampil di sini.</p>
         `;
-        countEl.textContent = '0 pakaian';
         totalEl.textContent = formatRupiah(0);
     } else {
         let itemsHtml = '';
@@ -350,7 +331,6 @@ function updateUI() {
             `;
         });
         ringkasanContainer.innerHTML = itemsHtml;
-        countEl.textContent = `${selectedItems.size} pakaian`;
         totalEl.textContent = formatRupiah(totalRefund);
     }
 
@@ -380,6 +360,23 @@ function updateIndeterminateState() {
     const checked = checkboxes.filter(cb => cb.checked).length;
     all.checked = total > 0 && checked === total;
     all.indeterminate = checked > 0 && checked < total;
+}
+
+// Setup select all checkbox (di luar renderItems agar listener tidak terduplikasi)
+const selectAll = document.getElementById('select-all');
+if (selectAll) {
+    selectAll.addEventListener('change', function() {
+        const container = document.getElementById('barangs-retur');
+        const checkboxes = container ? Array.from(container.querySelectorAll('.item-checkbox')) : [];
+        if (this.checked) {
+            selectedItems = new Set(checkboxes.map(cb => parseInt(cb.dataset.index)));
+            checkboxes.forEach(cb => cb.checked = true);
+        } else {
+            selectedItems.clear();
+            checkboxes.forEach(cb => cb.checked = false);
+        }
+        updateUI();
+    });
 }
 
 // Saat submit, matikan input baris yang belum dicentang supaya tidak ikut terkirim.
