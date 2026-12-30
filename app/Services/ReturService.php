@@ -62,7 +62,6 @@ class ReturService
             $this->validateKronologi($penjualan, $data['tanggal']);
 
             $items = $this->lockAndValidateDetails($penjualan, $data['detail_items']);
-            $metodeRefund = $this->resolveMetodeRefund($data['metode_refund'] ?? null);
 
             $retur = Retur::create([
                 'penjualan_id' => $penjualan->id,
@@ -70,7 +69,7 @@ class ReturService
                 'kode' => $this->codeGenerator->retur(),
                 'tanggal' => $data['tanggal'],
                 'total_refund' => $items->sum('harga_jual'),
-                'metode_refund' => $metodeRefund,
+                'metode_refund' => MetodePembayaran::from($data['metode_refund']),
             ]);
 
             $this->createDetails($retur, $items, $data['detail_items']);
@@ -106,12 +105,11 @@ class ReturService
             $this->validateKronologi($retur->penjualan, $data['tanggal']);
 
             $items = $this->lockAndValidateDetails($retur->penjualan, $data['detail_items'], $retur->id);
-            $metodeRefund = $this->resolveMetodeRefund($data['metode_refund'] ?? null);
 
             $retur->update([
                 'tanggal' => $data['tanggal'],
                 'total_refund' => $items->sum('harga_jual'),
-                'metode_refund' => $metodeRefund,
+                'metode_refund' => MetodePembayaran::from($data['metode_refund']),
             ]);
 
             $retur->detailRetur()->get()->each->delete();
@@ -226,11 +224,6 @@ class ReturService
                     'harga' => (int) $detail->harga_jual,
                 ])->values()->all(),
         ])->values()->all();
-    }
-
-    private function resolveMetodeRefund(?string $metode): ?MetodePembayaran
-    {
-        return blank($metode) ? null : MetodePembayaran::tryFrom($metode);
     }
 
     private function fail(string $key, string $message): never
