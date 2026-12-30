@@ -1,29 +1,3 @@
-/**
- * money-input.js
- * Formater angka (pemisah ribuan titik) yang bisa dipakai ulang di halaman mana pun.
- *
- * Cara pakai:
- *   1. Muat file ini sebelum script halaman:
- *        <script src="/js/money-input.js"></script>
- *   2. Pada input, cukup tambahkan atribut data-money:
- *        <input type="text" inputmode="numeric" name="harga_beli" data-money>
- *      Tambahkan data-max="999999999" untuk membatasi nilai maksimum.
- *      Input yang ditambahkan dinamis (template/row baru) juga otomatis ikut terformat.
- *
- * Helper yang tersedia lewat window.MoneyInput:
- *   MoneyInput.digits('1.500.000')   -> '1500000'   (hanya angka, string)
- *   MoneyInput.parse('1.500.000')    -> 1500000     (number)
- *   MoneyInput.format('1500000')     -> '1.500.000' (untuk isi input)
- *   MoneyInput.rupiah(1500000)       -> 'Rp1.500.000' (untuk teks tampilan)
- *   MoneyInput.apply(el)             -> format nilai satu input sekarang
- *   MoneyInput.applyAll(root)        -> format semua [data-money] di dalam root
- *   MoneyInput.strip(form)           -> ubah semua [data-money] di form jadi angka murni
- *
- * Saat form disubmit secara normal (tidak di-preventDefault oleh validasi),
- * nilai [data-money] otomatis dikembalikan ke angka murni agar server menerima "1500000".
- * Untuk submit via fetch/FormData, panggil MoneyInput.strip(form) atau MoneyInput.parse().
- */
-
 (function (global) {
     'use strict';
 

@@ -4,18 +4,10 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-/**
- * Indeks dukungan filter laporan (tanggal / status / join)
- * pada tabel transaksi dan inventori.
- *
- * Semua nama indeks eksplisit dan konsisten agar aman
- * digunakan baik di SQLite (tes) maupun MySQL (produksi).
- */
 return new class extends Migration
 {
     public function up(): void
     {
-        // Pembelian: filter tanggal, status, join supplier
         Schema::table('pembelian', function (Blueprint $table) {
             if (! Schema::hasIndex('pembelian', 'idx_pembelian_tanggal')) {
                 $table->index('tanggal', 'idx_pembelian_tanggal');
@@ -31,7 +23,6 @@ return new class extends Migration
             }
         });
 
-        // Penjualan: filter tanggal, status, join pelanggan
         Schema::table('penjualan', function (Blueprint $table) {
             if (! Schema::hasIndex('penjualan', 'idx_penjualan_tanggal')) {
                 $table->index('tanggal', 'idx_penjualan_tanggal');
@@ -47,7 +38,6 @@ return new class extends Migration
             }
         });
 
-        // Detail penjualan: join penjualan & pakaian (pergerian stok terjual)
         Schema::table('detail_penjualan', function (Blueprint $table) {
             if (! Schema::hasIndex('detail_penjualan', 'idx_detail_penjualan_penjualan_id')) {
                 $table->index('penjualan_id', 'idx_detail_penjualan_penjualan_id');
@@ -57,7 +47,6 @@ return new class extends Migration
             }
         });
 
-        // Detail retur: join retur & detail_penjualan (pergerian stok diretur)
         Schema::table('detail_retur', function (Blueprint $table) {
             if (! Schema::hasIndex('detail_retur', 'idx_detail_retur_retur_id')) {
                 $table->index('retur_id', 'idx_detail_retur_retur_id');
@@ -67,7 +56,6 @@ return new class extends Migration
             }
         });
 
-        // Pembayaran pembelian: filter tanggal, join pembelian
         Schema::table('pembayaran_pembelian', function (Blueprint $table) {
             if (! Schema::hasIndex('pembayaran_pembelian', 'idx_pembayaran_pembelian_tanggal')) {
                 $table->index('tanggal', 'idx_pembayaran_pembelian_tanggal');
@@ -77,7 +65,6 @@ return new class extends Migration
             }
         });
 
-        // Pembayaran penjualan: filter tanggal, join penjualan
         Schema::table('pembayaran_penjualan', function (Blueprint $table) {
             if (! Schema::hasIndex('pembayaran_penjualan', 'idx_pembayaran_penjualan_tanggal')) {
                 $table->index('tanggal', 'idx_pembayaran_penjualan_tanggal');
@@ -87,7 +74,6 @@ return new class extends Migration
             }
         });
 
-        // Retur: filter tanggal, join penjualan
         Schema::table('retur', function (Blueprint $table) {
             if (! Schema::hasIndex('retur', 'idx_retur_tanggal')) {
                 $table->index('tanggal', 'idx_retur_tanggal');
@@ -97,7 +83,6 @@ return new class extends Migration
             }
         });
 
-        // Pakaian: filter status, join pembelian (snapshot stok)
         Schema::table('pakaian', function (Blueprint $table) {
             if (! Schema::hasIndex('pakaian', 'idx_pakaian_status')) {
                 $table->index('status', 'idx_pakaian_status');

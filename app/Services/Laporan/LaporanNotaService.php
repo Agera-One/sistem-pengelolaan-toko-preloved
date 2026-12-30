@@ -14,25 +14,21 @@ class LaporanNotaService
         protected LaporanSupport $support,
     ) {}
 
-    // === Laporan Penjualan ===
     public function penjualan(array $query): array
     {
         $filter = $this->support->resolveFilter($query, false, ['status' => $query['status'] ?? null]);
 
         $baseQuery = $this->penjualanQuery($filter);
 
-        // KPIs computed over FULL filtered set (not just current page)
         $total = (int) (clone $baseQuery)->sum('total');
         $sudahDiterima = (int) (clone $baseQuery)->whereHas('pembayaran')->sum('total');
         $belumDibayar = (int) (clone $baseQuery)->whereDoesntHave('pembayaran')->sum('total');
 
-        // Table rows (paginated)
         $transactions = $baseQuery->with(['pelanggan', 'pembayaran'])
             ->latest('id')
             ->paginate(10)
             ->withQueryString();
 
-        // Drill-down (paginated subset)
         $drilldown = $this->drilldown($baseQuery, $query['kpi'] ?? null, ['pelanggan', 'pembayaran']);
 
         return [
@@ -48,7 +44,6 @@ class LaporanNotaService
         ];
     }
 
-    // === Laporan Pembelian ===
     public function pembelian(array $query): array
     {
         $filter = $this->support->resolveFilter($query, false, ['status' => $query['status'] ?? null]);

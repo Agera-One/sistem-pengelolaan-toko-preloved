@@ -12,7 +12,6 @@
         <a href="{{ route('laporan.index') }}" class="rounded-lg border border-stone-300 bg-white px-5 py-2 text-center font-medium text-stone-700 transition hover:bg-stone-50">Kembali</a>
     </div>
 
-    <!-- Filter & KPI Cards -->
     <div class="mt-6 flex flex-col gap-6">
         <form method="GET" class="rounded-xl border border-stone-300 bg-white p-4">
             <div class="flex flex-wrap gap-4 items-end">
@@ -45,7 +44,6 @@
         </div>
     </div>
 
-    <!-- Table -->
     <div class="mt-6 overflow-hidden rounded-xl border border-stone-300 bg-white">
         <div class="overflow-x-auto">
             <table class="w-full text-left">
@@ -80,7 +78,6 @@
         {{ $transactions->links('vendor.pagination.custom') }}
     </div>
 
-    <!-- Drill Down -->
     @if ($kpiDrillDown)
         <div class="mt-8 rounded-xl border border-stone-300 bg-white p-6">
             <h2 class="text-xl font-semibold mb-4 text-stone-900">Rincian {{ $kpi[$kpiDrillDown['kpi']]['label'] }}</h2>

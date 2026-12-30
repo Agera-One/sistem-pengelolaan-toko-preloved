@@ -16,25 +16,21 @@
 
     <div class="mt-6 grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-8 flex flex-col gap-5">
-            <!-- Kartu 1: Informasi Retur -->
             <section class="rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Informasi Retur</h2>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <!-- Kode Retur -->
                     <div>
                         <label class="mb-2 block text-[12px] font-semibold text-stone-900">Kode Retur</label>
                         <div class="flex items-center rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
                             <span class="flex-1 text-[14px] font-semibold text-stone-900 tabular-nums">{{ $retur->kode }}</span>
                         </div>
                     </div>
-                    <!-- Tanggal Retur -->
                     <div>
                         <label class="mb-2 block text-[12px] font-semibold text-stone-900">Tanggal Retur</label>
                         <div class="flex items-center rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
                             <span class="flex-1 text-[14px] font-semibold text-stone-900">{{ $retur->tanggal->translatedFormat('d F Y') }}</span>
                         </div>
                     </div>
-                    <!-- Kode Penjualan -->
                     <div>
                         <label class="mb-2 block text-[12px] font-semibold text-stone-900">Kode Penjualan</label>
                         <div class="flex items-center rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
@@ -46,16 +42,13 @@
                 </div>
             </section>
 
-            <!-- Kartu 2: Daftar Pakaian -->
             <section class="rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Barang Diretur</h2>
-                <!-- Header Tabel -->
                 <div class="grid grid-cols-[1fr_130px_220px] items-center gap-4 text-[11px] font-semibold uppercase tracking-wider text-stone-600 bg-stone-100 p-3 rounded-[10px] mb-2">
                     <div>Pakaian</div>
                     <div class="text-right">Nominal Refund</div>
                     <div>Alasan Retur</div>
                 </div>
-                <!-- Daftar Pakaian -->
                 <div id="barangs-retur">
                     @foreach ($retur->detailRetur as $detail)
                         <div class="grid grid-cols-[1fr_130px_220px] items-center gap-4 rounded-[12px] border border-stone-300 px-3 py-4 mb-3 bg-white transition-colors">
@@ -76,11 +69,9 @@
         </div>
 
         <div class="lg:col-span-4">
-            <!-- Kartu 3: Ringkasan Refund -->
             <section class="sticky top-5 rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Ringkasan Refund</h2>
 
-                <!-- Metode Refund -->
                 <div>
                     <label class="mb-2 block text-[12px] font-semibold text-stone-900">Metode Refund</label>
                     <div class="flex items-center gap-2">
@@ -90,7 +81,6 @@
 
                 <div class="border-t border-stone-300 my-4"></div>
 
-                <!-- Ringkasan Items -->
                 <div class="flex flex-col gap-2">
                     <div class="flex justify-between">
                         <span class="text-[13px] text-stone-600">Jumlah Item</span>
@@ -106,7 +96,6 @@
 
                 <div class="border-t border-stone-300 my-4"></div>
 
-                <!-- Total Refund -->
                 <div class="flex items-baseline justify-between gap-3">
                     <span class="text-[14px] font-semibold text-stone-900">Total Refund</span>
                     <span class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">{{ format_rupiah($retur->total_refund) }}</span>
@@ -114,7 +103,6 @@
 
                 <div class="border-t border-stone-300 my-4"></div>
 
-                <!-- Info Pengguna -->
                 <div>
                     <label class="mb-2 block text-[12px] font-semibold text-stone-900">Dibuat Oleh</label>
                     <div class="flex items-center gap-2 rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
@@ -122,7 +110,6 @@
                     </div>
                 </div>
 
-                <!-- Tombol Aksi -->
                 <div class="grid grid-cols-2 gap-3 mt-5">
                     <a href="{{ route('retur.index') }}" class="flex items-center justify-center rounded-[10px] border border-stone-500 h-[42px] text-[14px] font-semibold text-stone-900 hover:bg-stone-50 hover:border-stone-400 transition">Kembali</a>
                     

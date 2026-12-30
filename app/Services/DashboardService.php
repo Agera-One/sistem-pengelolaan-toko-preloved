@@ -19,11 +19,6 @@ class DashboardService
         protected LaporanLabaRugiService $labaRugiService,
     ) {}
 
-    /**
-     * Satu-satunya tempat agregasi metrik Dashboard (D1–D5, MVP).
-     * Semua nilai rupiah di-cast (int); tanpa join tabel detail
-     * agar tidak terjadi double-counting.
-     */
     public function build(): array
     {
         $mulai = now()->startOfMonth()->toDateString();
@@ -48,8 +43,6 @@ class DashboardService
                 ->whereBetween('tanggal', [$mulai, $selesai])
                 ->sum('ongkir');
 
-        // Rumus laba dipakai ulang dari Laporan Laba dan Rugi agar
-        // angka Laba Bulan Ini identik dengan /laporan/laba-rugi.
         $laba = (int) $this->labaRugiService->labaRugi($rentang)['summary']['laba'];
 
         $pakaianTersedia = Pakaian::query()
@@ -106,11 +99,6 @@ class DashboardService
         ];
     }
 
-    /**
-     * Nota penjualan belum bayar lintas periode, tanggal terlama dulu,
-     * maksimal 5 baris. Hanya kolom operasional (L10): kode, nama,
-     * tanggal, nominal — tanpa nomor telepon/alamat.
-     */
     private function tagihanPelanggan(): array
     {
         $nota = Penjualan::query()

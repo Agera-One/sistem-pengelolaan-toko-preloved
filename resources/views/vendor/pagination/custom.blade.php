@@ -5,7 +5,6 @@
 
     <nav role="navigation" aria-label="Navigasi halaman">
         <ul class="flex flex-wrap items-center gap-1">
-            {{-- Sebelumnya --}}
             <li>
                 @if ($paginator->onFirstPage())
                     <span aria-disabled="true"
@@ -26,7 +25,6 @@
                 @endif
             </li>
 
-            {{-- Nomor halaman --}}
             @foreach ($elements as $element)
                 @if (is_string($element))
                     <li aria-hidden="true">
@@ -49,7 +47,6 @@
                 @endif
             @endforeach
 
-            {{-- Berikutnya --}}
             <li>
                 @if ($paginator->hasMorePages())
                     <a href="{{ $paginator->nextPageUrl() }}" rel="next"

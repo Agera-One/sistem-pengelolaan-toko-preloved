@@ -39,10 +39,6 @@ const resolveConfig = (jenis) => {
     };
 };
 
-/* -------------------------------------------------------------------------- */
-/* Helper murni (tanpa akses DOM)                                             */
-/* -------------------------------------------------------------------------- */
-
 const tanggalIndo = (iso) =>
     iso
         ? new Date(`${iso.slice(0, 10)}T00:00:00`).toLocaleDateString('id-ID', {
@@ -68,10 +64,6 @@ const setText = (id, teks) => {
     byId(id).textContent = teks;
 };
 
-/* -------------------------------------------------------------------------- */
-/* Modal                                                                      */
-/* -------------------------------------------------------------------------- */
-
 function createModals(modals) {
     const buka = (modal) => {
         document.dispatchEvent(new CustomEvent('dropdown:close'));
@@ -91,10 +83,6 @@ function createModals(modals) {
 
     return { buka, tutupSemua, adalahBackdrop };
 }
-
-/* -------------------------------------------------------------------------- */
-/* Error & validasi form                                                      */
-/* -------------------------------------------------------------------------- */
 
 function createFormErrors(form, fields) {
     const targetInvalid = (nama) => form.querySelector(`[data-wrap-for="${nama}"]`) || form.elements[nama];
@@ -129,10 +117,6 @@ function createFormErrors(form, fields) {
     return { hapus, hapusSemua, tampil, adalahField: (nama) => fields.includes(nama) };
 }
 
-/* -------------------------------------------------------------------------- */
-/* Halaman Pembayaran                                                         */
-/* -------------------------------------------------------------------------- */
-
 function initPembayaran() {
     const modalForm = byId('modal-pembayaran');
     const modalDetail = byId('modal-detail-pembayaran');
@@ -153,8 +137,6 @@ function initPembayaran() {
         form,
         FIELD_WAJIB(config).map(([nama]) => nama),
     );
-
-    /* ---------- Select & tiket tagihan ---------- */
 
     const cariOpsi = (id) => select.querySelector(`option[value="${id}"]`);
 
@@ -196,8 +178,6 @@ function initPembayaran() {
         byId('nominal').value = formatAngka(total);
     };
 
-    /* ---------- Modal form (tambah / ubah) ---------- */
-
     const isiFormUbah = (data) => {
         pastikanOpsiAda(data);
 
@@ -234,8 +214,6 @@ function initPembayaran() {
         modal.buka(modalForm);
     };
 
-    /* ---------- Modal detail ---------- */
-
     const bukaDetail = (data) => {
         const relasi = data[config.relasi];
 
@@ -247,8 +225,6 @@ function initPembayaran() {
 
         modal.buka(modalDetail);
     };
-
-    /* ---------- Submit ---------- */
 
     const validasi = () => {
         let pertama = null;
@@ -300,8 +276,6 @@ function initPembayaran() {
             btnSimpan.textContent = teksTombol;
         }
     };
-
-    /* ---------- Event listener ---------- */
 
     const handleClick = (e) => {
         const tombol = (atribut) => e.target.closest(`[${atribut}]`);

@@ -81,7 +81,6 @@
 
         let selectedItems = new Set();
 
-        // Payload penjualanOptions memakai key harga; nominal_refund/harga_jual tetap didukung.
         function nominalBaris(item) {
             if (!item) return 0;
             const raw = item.nominal_refund ?? item.harga ?? item.harga_jual ?? 0;
@@ -132,7 +131,6 @@
             container.innerHTML = html;
             updateIndeterminateState();
 
-            // Listener dipasang ulang setiap render agar tidak menumpuk saat pilihan penjualan diubah.
             container.querySelectorAll('.item-checkbox').forEach((checkbox) => {
                 checkbox.addEventListener('change', function () {
                     const index = parseInt(this.dataset.index);
@@ -149,8 +147,6 @@
         }
 
         function updateUI() {
-            // nominal_refund tidak selalu dikirim payload penjualan (pemetaan hanya harga),
-            // jadi total dihitung dari snapshot nilai numerik mentah.
             const penjualan = penjualanOptions.find(p => p.id == penjualanHidden.value);
             const totalRefund = Array.from(selectedItems).reduce((sum, index) => {
                 return sum + nominalBaris(penjualan?.items?.[index]);
@@ -212,7 +208,6 @@
             });
         }
 
-        // Saat submit, input baris yang tidak dicentang dimatikan agar tidak ikut terkirim.
         const returForm = document.querySelector('form[action*="retur"]');
         if (returForm) {
             returForm.addEventListener('submit', function () {
@@ -233,9 +228,6 @@
         let cbOpen = false;
         let cbActive = -1;
 
-        // Saat validasi gagal dan form di-redirect kembali, old() bisa mengembalikan
-        // penjualan yang tidak ada di pilihan (mis. sudah punya retur). Tampilkan
-        // teksnya di combobox meski tidak ada di daftar opsi.
         const initialSelectedId = penjualanHidden.value ? String(penjualanHidden.value) : '';
         let selectedLabel = '';
         penjualanOptions.forEach((p) => {
@@ -256,7 +248,6 @@
             if (cbOpen) return;
             cbOpen = true;
 
-            // Reset teks pencarian agar daftar tampil penuh saat dibuka ulang.
             penjualanSearch.value = '';
             cbRenderFilter('');
             penjualanListbox.classList.remove('hidden');

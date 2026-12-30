@@ -97,9 +97,6 @@ class LaporanArusKasService
         return ['filter' => $filter, 'transactions' => $this->support->paginateCollection($this->sort($rows))];
     }
 
-    /**
-     * Dorong filter q ke SQL agar baris tak relevan tidak dimuat ke memori.
-     */
     private function applySearch(Builder $query, ?string $q, ?string $relation): void
     {
         if ($q === null || trim($q) === '') {

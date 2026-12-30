@@ -142,7 +142,6 @@
 
     <div class="flex items-start justify-between gap-2 border-b border-stone-200 px-5 py-5">
         <div class="min-w-0">
-            {{-- <img src="{{ asset('images/logo.png') }}" alt="{{ $storeName }}" class="h-10 w-auto"> --}}
             <p class="flex items-center gap-2 font-serif text-xl font-bold text-stone-900">
                 <svg class="h-6 w-6 shrink-0 text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                      stroke-width="2" stroke-linejoin="round" aria-hidden="true">

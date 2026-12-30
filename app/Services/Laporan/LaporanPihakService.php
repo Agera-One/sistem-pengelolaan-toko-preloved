@@ -19,10 +19,6 @@ class LaporanPihakService
         protected LaporanSupport $support,
     ) {}
 
-    /**
-     * Laporan Semua Pihak: daftar tagihan terbuka lintas periode
-     * berdasarkan status saat ini (belum bayar).
-     */
     public function semuaPihak(array $query): array
     {
         $rawJenis = $query['jenis'] ?? 'semua';
@@ -96,12 +92,6 @@ class LaporanPihakService
         ];
     }
 
-    /**
-     * Laporan Supplier: agregasi Tagihan, Pembayaran, dan Sisa
-     * per supplier. Setiap kolom dihitung lewat query agregasi GROUP BY
-     * terpisah (tanpa join ke detail_penjualan/detail_retur) agar tidak
-     * ada double-counting dan tidak ada N+1 query di dalam loop.
-     */
     public function supplier(array $query): array
     {
         $filter = $this->support->resolveFilter($query);
@@ -161,11 +151,6 @@ class LaporanPihakService
         ];
     }
 
-    /**
-     * Laporan Pelanggan: agregasi Tagihan, Pembayaran, dan Sisa
-     * per pelanggan, plus catatan retur yang ditampilkan terpisah
-     * (tidak memotong nilai Pembayaran bruto).
-     */
     public function pelanggan(array $query): array
     {
         $filter = $this->support->resolveFilter($query);
@@ -226,10 +211,6 @@ class LaporanPihakService
             'drilldown' => $this->pelangganDrilldown($query, $filter, $pelangganId, $q),
         ];
     }
-
-    /* ------------------------------------------------------------------ */
-    /* Agregasi bulk (GROUP BY) per pihak — dipetakan via keyBy */
-    /* ------------------------------------------------------------------ */
 
     private function tagihanPembelianPerSupplier(Collection $supplierIds, string $mulai, string $selesai): array
     {
@@ -337,10 +318,6 @@ class LaporanPihakService
             ->toArray();
     }
 
-    /**
-     * Retur per pelanggan: join retur -> penjualan (1:1) tanpa menyentuh
-     * detail_retur, jadi tidak ada double-counting.
-     */
     private function returPerPelanggan(Collection $pelangganIds, string $mulai, string $selesai): array
     {
         if ($pelangganIds->isEmpty()) {
@@ -359,14 +336,6 @@ class LaporanPihakService
             ->toArray();
     }
 
-    /* ------------------------------------------------------------------ */
-    /* Helper */
-    /* ------------------------------------------------------------------ */
-
-    /**
-     * Pencarian supplier: cocok bila kode/nama supplier cocok,
-     * atau punya nota pembelian berkode cocok pada rentang filter.
-     */
     private function supplierCocokDenganCari(Supplier $supplier, string $q, array $filter): bool
     {
         if (str_contains(strtolower($supplier->kode.' '.$supplier->nama), strtolower($q))) {
@@ -380,10 +349,6 @@ class LaporanPihakService
             ->exists();
     }
 
-    /**
-     * Pencarian pelanggan: cocok bila kode/nama pelanggan cocok,
-     * atau punya nota penjualan berkode cocok pada rentang filter.
-     */
     private function pelangganCocokDenganCari(Pelanggan $pelanggan, string $q, array $filter): bool
     {
         if (str_contains(strtolower($pelanggan->kode.' '.$pelanggan->nama), strtolower($q))) {
@@ -397,11 +362,6 @@ class LaporanPihakService
             ->exists();
     }
 
-    /**
-     * Catatan bila periode memuat pembayaran untuk nota
-     * dari periode sebelumnya, sehingga nilai Pembayaran
-     * bisa melebihi Tagihan pada periode ini.
-     */
     private function catatanPembayaranNotaLalu(string $jenis, array $filter): ?string
     {
         $tabelNota = $jenis === 'pembelian' ? 'pembelian' : 'penjualan';

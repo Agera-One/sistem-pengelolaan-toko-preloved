@@ -30,11 +30,9 @@
         <input type="hidden" id="penjualan-options" value="{{ json_encode($penjualanOptions) }}">
 
         <div class="lg:col-span-8 flex flex-col gap-5">
-            <!-- Kartu 1: Informasi Retur -->
             <section class="rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Informasi Retur</h2>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <!-- Kode Retur -->
                     <div>
                         <label class="mb-2 block text-[12px] font-semibold text-stone-900">Kode Retur</label>
                         <div class="flex items-center justify-between gap-2 rounded-[10px] border border-stone-300 bg-stone-100 px-3 h-[42px]">
@@ -44,7 +42,6 @@
                             </button>
                         </div>
                     </div>
-                    <!-- Tanggal Retur -->
                     <div>
                         <label for="tanggal" class="mb-2 block text-[12px] font-semibold text-stone-900">Tanggal Retur</label>
                         <div class="relative">
@@ -53,7 +50,6 @@
                                 class="w-full rounded-[10px] border border-stone-500 bg-white pl-9 pr-3 h-[42px] text-[14px] font-semibold text-stone-900 focus:border-brand focus:ring-4 focus:ring-brand/25 focus:outline-none">
                         </div>
                     </div>
-                    <!-- Kode Penjualan (searchable combobox) -->
                     <div class="relative">
                         <label for="penjualan-search" class="mb-2 block text-[12px] font-semibold text-stone-900">Kode Penjualan <span class="text-red-700">*</span></label>
                         <input type="hidden" id="penjualan_id" name="penjualan_id" value="{{ old('penjualan_id', $penjualanId) }}">
@@ -75,10 +71,8 @@
                 </div>
             </section>
 
-            <!-- Kartu 2: Daftar Pakaian -->
             <section class="rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Daftar Pakaian</h2>
-                <!-- Header Tabel -->
                 <div class="flex items-center gap-x-4 md:gap-x-6 overflow-x-auto text-[11px] font-semibold uppercase tracking-wider text-stone-600 bg-stone-100 p-3 rounded-[10px] mb-2">
                     <div class="flex w-10 shrink-0 items-center justify-center">
                         <input type="checkbox" id="select-all" class="h-[18px] w-[18px] rounded-[6px] border-stone-500 accent-[#4A5A2A] focus:ring-brand/25">
@@ -87,9 +81,7 @@
                     <div class="w-[140px] shrink-0 pr-6 text-right tabular-nums whitespace-nowrap">Nominal Refund</div>
                     <div class="flex flex-1 min-w-[220px] items-center">Alasan Retur</div>
                 </div>
-                <!-- Daftar Pakaian -->
                 <div id="barangs-retur">
-                    <!-- Empty State -->
                     <div class="flex flex-col items-center justify-center border-1.5 border-dashed border-stone-300 rounded-[12px] bg-white min-h-[260px] p-8">
                         <svg class="h-10 w-10 text-stone-300 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/><path d="M10 9H8"/></svg>
                         <p class="text-[14px] font-bold text-stone-900">Belum ada penjualan dipilih</p>
@@ -99,11 +91,9 @@
         </div>
 
         <div class="lg:col-span-4 min-w-[380px] max-w-full">
-            <!-- Kartu 3: Ringkasan Refund -->
             <section class="sticky top-5 rounded-2xl border border-stone-300 bg-white p-6 shadow-[0_4px_20px_-2px_rgb(0_0_0/0.05)]">
                 <h2 class="mb-5 text-[16px] font-bold text-stone-900">Ringkasan Refund</h2>
 
-                <!-- Metode Refund -->
                 <div>
                     <div class="mb-2 flex items-center justify-between gap-3">
                         <span class="font-medium text-stone-700">Metode Refund <span class="text-red-600">*</span></span>
@@ -156,7 +146,6 @@
 
                 <div class="border-t border-stone-300 my-4"></div>
 
-                <!-- Ringkasan Items -->
                 <div id="ringkasan-items" class="flex flex-col gap-2">
                     <div class="flex justify-between">
                         <span class="text-[13px] text-stone-600">Pakaian dipilih</span>
@@ -167,13 +156,11 @@
 
                 <div class="border-t border-stone-300 my-4"></div>
 
-                <!-- Total Refund -->
                 <div class="flex items-baseline justify-between gap-3">
                     <span class="text-[14px] font-semibold text-stone-900">Total Refund</span>
                     <span id="total-refund" class="text-[24px] font-extrabold text-stone-900 tabular-nums whitespace-nowrap min-w-0">{{ format_rupiah(0) }}</span>
                 </div>
 
-                <!-- Tombol Aksi -->
                 <div class="grid grid-cols-2 gap-3 mt-5">
                     <a href="{{ route('retur.index') }}" class="flex items-center justify-center rounded-[10px] border border-stone-500 h-[42px] text-[14px] font-semibold text-stone-900 hover:bg-stone-50 hover:border-stone-400 transition">Batal</a>
                     <button type="submit" id="btn-simpan" class="rounded-[10px] bg-brand h-[42px] text-[14px] font-semibold text-white hover:bg-brand-hover transition focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/25">Simpan</button>
