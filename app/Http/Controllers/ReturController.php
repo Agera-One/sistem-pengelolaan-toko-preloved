@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ReturRequest;
-use App\Http\Requests\UpdateReturRequest;
+use App\Http\Requests\Retur\StoreRequest;
+use App\Http\Requests\Retur\UpdateRequest;
 use App\Models\Retur;
 use App\Services\ReturService;
 use Illuminate\Http\Request;
@@ -28,7 +28,7 @@ class ReturController extends Controller
         return view('pages.retur.create', $this->returService->create());
     }
 
-    public function store(ReturRequest $request)
+    public function store(StoreRequest $request)
     {
         $this->returService->store($request->validated(), auth()->id());
 
@@ -44,7 +44,7 @@ class ReturController extends Controller
         }
     }
 
-    public function update(UpdateReturRequest $request, Retur $retur)
+    public function update(UpdateRequest $request, Retur $retur)
     {
         try {
             $this->returService->update($retur, $request->validated());

@@ -1,12 +1,12 @@
 <?php
 
-namespace App\Http\Requests;
+namespace App\Http\Requests\Retur;
 
 use App\Enums\MetodePembayaran;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
-class UpdateReturRequest extends FormRequest
+class StoreRequest extends FormRequest
 {
     public function authorize(): bool
     {
