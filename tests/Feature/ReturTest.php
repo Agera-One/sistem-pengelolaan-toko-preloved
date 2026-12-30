@@ -114,6 +114,7 @@ class ReturTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->subDay()->format('Y-m-d'),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => $this->pakaian1->detailPenjualan()->first()->id,
@@ -140,6 +141,7 @@ class ReturTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->subWeek()->format('Y-m-d'),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => $this->pakaian1->detailPenjualan()->first()->id,
@@ -160,6 +162,7 @@ class ReturTest extends TestCase
             ->post(route('retur.store'), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->subDay()->addDays(6)->format('Y-m-d'),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => $this->pakaian1->detailPenjualan()->first()->id,
@@ -199,6 +202,7 @@ class ReturTest extends TestCase
             ->put(route('retur.update', $retur), [
                 'penjualan_id' => $this->penjualan->id,
                 'tanggal' => now()->toDateString(),
+                'metode_refund' => 'tunai',
                 'detail_items' => [
                     [
                         'detail_penjualan_id' => $detail2->id,
@@ -211,6 +215,41 @@ class ReturTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertEquals(1, $retur->fresh()->detailRetur()->count());
+    }
+
+    public function test_update_retur_tanpa_metode_refund_ditolak()
+    {
+        $detail1 = $this->pakaian1->detailPenjualan()->first();
+
+        $retur = Retur::create([
+            'penjualan_id' => $this->penjualan->id,
+            'kode' => 'RTR-'.now()->format('Ymd').'-0001',
+            'tanggal' => now()->subDay(),
+            'total_refund' => 800000,
+            'metode_refund' => 'tunai',
+            'user_id' => $this->user->id,
+        ]);
+
+        $retur->detailRetur()->create([
+            'detail_penjualan_id' => $detail1->id,
+            'nominal_refund' => 800000,
+            'alasan' => 'Salah ukuran',
+        ]);
+
+        $response = $this->actingAs($this->user)
+            ->put(route('retur.update', $retur), [
+                'penjualan_id' => $this->penjualan->id,
+                'tanggal' => now()->toDateString(),
+                'detail_items' => [
+                    [
+                        'detail_penjualan_id' => $detail1->id,
+                        'alasan' => 'Salah ukuran',
+                    ],
+                ],
+            ]);
+
+        $response->assertSessionHasErrors('metode_refund');
+        $this->assertEquals('tunai', $retur->fresh()->metode_refund->value);
     }
 
     public function test_destroy_retur_with_resold_item_a1_guard()
