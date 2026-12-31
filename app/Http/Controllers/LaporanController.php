@@ -8,64 +8,65 @@ use App\Services\Laporan\LaporanNotaService;
 use App\Services\Laporan\LaporanPihakService;
 use App\Services\Laporan\LaporanStokService;
 use Illuminate\Http\Request;
+use Illuminate\View\View;
 
 class LaporanController extends Controller
 {
     public function __construct(
-        protected LaporanNotaService $laporanService,
-        protected LaporanArusKasService $phase2B,
-        protected LaporanLabaRugiService $labaRugi,
-        protected LaporanPihakService $laporanPihak,
-        protected LaporanStokService $laporanStok,
+        protected LaporanNotaService $laporanNotaService,
+        protected LaporanArusKasService $laporanArusKasService,
+        protected LaporanLabaRugiService $laporanLabaRugiService,
+        protected LaporanPihakService $laporanPihakService,
+        protected LaporanStokService $laporanStokService,
     ) {}
 
-    public function index()
+    public function index(): View
     {
         return view('pages.laporan.index');
     }
 
-    public function penjualan(Request $request)
+    public function penjualan(Request $request): View
     {
-        return view('pages.laporan.penjualan', $this->laporanService->penjualan($request->query()));
+        return view('pages.laporan.penjualan', $this->laporanNotaService->penjualan($request->query()));
     }
 
-    public function pembelian(Request $request)
+    public function pembelian(Request $request): View
     {
-        return view('pages.laporan.pembelian', $this->laporanService->pembelian($request->query()));
+        return view('pages.laporan.pembelian', $this->laporanNotaService->pembelian($request->query()));
     }
 
-    public function bukuHarian(Request $request)
+    public function bukuHarian(Request $request): View
     {
-        return view('pages.laporan.buku-harian', $this->phase2B->bukuHarian($request->query()));
+        return view('pages.laporan.buku-harian', $this->laporanArusKasService->bukuHarian($request->query()));
     }
 
-    public function semuaTransaksi(Request $request)
+    public function semuaTransaksi(Request $request): View
     {
-        return view('pages.laporan.semua-transaksi', $this->phase2B->semuaTransaksi($request->query()));
+        return view('pages.laporan.semua-transaksi', $this->laporanArusKasService->semuaTransaksi($request->query()));
     }
 
-    public function labaRugi(Request $request)
+    public function labaRugi(Request $request): View
     {
-        return view('pages.laporan.laba-rugi', $this->labaRugi->labaRugi($request->query()));
+        return view('pages.laporan.laba-rugi', $this->laporanLabaRugiService->labaRugi($request->query()));
     }
 
-    public function semuaPihak(Request $request)
+    public function semuaPihak(Request $request): View
     {
-        return view('pages.laporan.semua-pihak', $this->laporanPihak->semuaPihak($request->query()));
+        return view('pages.laporan.semua-pihak', $this->laporanPihakService->semuaPihak($request->query()));
     }
 
-    public function supplier(Request $request)
+    public function supplier(Request $request): View
     {
-        return view('pages.laporan.supplier', $this->laporanPihak->supplier($request->query()));
+        return view('pages.laporan.supplier', $this->laporanPihakService->supplier($request->query()));
     }
 
-    public function pelanggan(Request $request)
+    public function pelanggan(Request $request): View
     {
-        return view('pages.laporan.pelanggan', $this->laporanPihak->pelanggan($request->query()));
+        return view('pages.laporan.pelanggan', $this->laporanPihakService->pelanggan($request->query()));
     }
 
-    public function stokPakaian(Request $request)
+    public function stokPakaian(Request $request): View
     {
-        return view('pages.laporan.stok-pakaian', $this->laporanStok->stokPakaian($request->query()));
+        return view('pages.laporan.stok-pakaian', $this->laporanStokService->stokPakaian($request->query()));
     }
 }
