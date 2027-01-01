@@ -4,65 +4,90 @@ namespace App\Observers;
 
 use App\Enums\PembelianStatus;
 use App\Enums\PenjualanStatus;
-use App\Models\Pembelian;
-use App\Models\Penjualan;
 use App\Models\PembayaranPembelian;
 use App\Models\PembayaranPenjualan;
+use App\Models\Pembelian;
+use App\Models\Penjualan;
 
 class PembayaranObserver
 {
-    public function created($model): void
+    public function created(PembayaranPembelian|PembayaranPenjualan $pembayaran): void
     {
-        if ($model instanceof PembayaranPembelian) {
-            $this->setStatus(Pembelian::class, $model->pembelian_id, PembelianStatus::SUDAH_BAYAR);
-        }
+        $transaksi = $this->konfigurasiTransaksi($pembayaran);
 
-        if ($model instanceof PembayaranPenjualan) {
-            $this->setStatus(Penjualan::class, $model->penjualan_id, PenjualanStatus::SUDAH_BAYAR);
-        }
+        $this->setStatus(
+            $transaksi['model'],
+            $pembayaran->{$transaksi['foreign_key']},
+            $transaksi['status_sudah_bayar']
+        );
     }
 
-    public function updated($model): void
+    public function updated(PembayaranPembelian|PembayaranPenjualan $pembayaran): void
     {
-        if ($model instanceof PembayaranPembelian) {
-            if ($model->wasChanged('pembelian_id')) {
-                $lama_id = $model->getOriginal('pembelian_id');
-                $ada = PembayaranPembelian::where('pembelian_id', $lama_id)->exists();
-                $this->setStatus(Pembelian::class, $lama_id, $ada ? PembelianStatus::SUDAH_BAYAR : PembelianStatus::BELUM_BAYAR);
-            }
+        $transaksi = $this->konfigurasiTransaksi($pembayaran);
+        $foreignKey = $transaksi['foreign_key'];
 
-            $this->setStatus(Pembelian::class, $model->pembelian_id, PembelianStatus::SUDAH_BAYAR);
+        if ($pembayaran->wasChanged($foreignKey)) {
+            $transaksiLamaId = $pembayaran->getOriginal($foreignKey);
+            $masihAda = $pembayaran->newQuery()
+                ->where($foreignKey, $transaksiLamaId)
+                ->exists();
+
+            $this->setStatus(
+                $transaksi['model'],
+                $transaksiLamaId,
+                $masihAda ? $transaksi['status_sudah_bayar'] : $transaksi['status_belum_bayar']
+            );
         }
 
-        if ($model instanceof PembayaranPenjualan) {
-            if ($model->wasChanged('penjualan_id')) {
-                $lama_id = $model->getOriginal('penjualan_id');
-                $ada = PembayaranPenjualan::where('penjualan_id', $lama_id)->exists();
-                $this->setStatus(Penjualan::class, $lama_id, $ada ? PenjualanStatus::SUDAH_BAYAR : PenjualanStatus::BELUM_BAYAR);
-            }
-
-            $this->setStatus(Penjualan::class, $model->penjualan_id, PenjualanStatus::SUDAH_BAYAR);
-        }
+        $this->setStatus(
+            $transaksi['model'],
+            $pembayaran->{$foreignKey},
+            $transaksi['status_sudah_bayar']
+        );
     }
 
-    public function deleted($model): void
+    public function deleted(PembayaranPembelian|PembayaranPenjualan $pembayaran): void
     {
-        if ($model instanceof PembayaranPembelian) {
-            $ada = PembayaranPembelian::where('pembelian_id', $model->pembelian_id)->exists();
-            $this->setStatus(Pembelian::class, $model->pembelian_id, $ada ? PembelianStatus::SUDAH_BAYAR : PembelianStatus::BELUM_BAYAR);
-        }
+        $transaksi = $this->konfigurasiTransaksi($pembayaran);
+        $foreignKey = $transaksi['foreign_key'];
+        $transaksiId = $pembayaran->{$foreignKey};
 
-        if ($model instanceof PembayaranPenjualan) {
-            $ada = PembayaranPenjualan::where('penjualan_id', $model->penjualan_id)->exists();
-            $this->setStatus(Penjualan::class, $model->penjualan_id, $ada ? PenjualanStatus::SUDAH_BAYAR : PenjualanStatus::BELUM_BAYAR);
-        }
+        $masihAda = $pembayaran->newQuery()
+            ->where($foreignKey, $transaksiId)
+            ->exists();
+
+        $this->setStatus(
+            $transaksi['model'],
+            $transaksiId,
+            $masihAda ? $transaksi['status_sudah_bayar'] : $transaksi['status_belum_bayar']
+        );
     }
 
-    private function setStatus(string $model, $id, $status): void
+    private function konfigurasiTransaksi(PembayaranPembelian|PembayaranPenjualan $pembayaran): array
     {
-        $model::where('id', $id)->update([
-            'status'     => $status,
-            'updated_at' => now(),
-        ]);
+        if ($pembayaran instanceof PembayaranPembelian) {
+            return [
+                'model' => Pembelian::class,
+                'foreign_key' => 'pembelian_id',
+                'status_sudah_bayar' => PembelianStatus::SUDAH_BAYAR,
+                'status_belum_bayar' => PembelianStatus::BELUM_BAYAR,
+            ];
+        }
+
+        return [
+            'model' => Penjualan::class,
+            'foreign_key' => 'penjualan_id',
+            'status_sudah_bayar' => PenjualanStatus::SUDAH_BAYAR,
+            'status_belum_bayar' => PenjualanStatus::BELUM_BAYAR,
+        ];
+    }
+
+    private function setStatus(
+        string $model,
+        int|string|null $id,
+        PembelianStatus|PenjualanStatus $status,
+    ): void {
+        $model::query()->find($id)?->update(['status' => $status]);
     }
 }
