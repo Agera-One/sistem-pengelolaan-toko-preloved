@@ -11,6 +11,7 @@ use App\Models\Pembelian;
 use App\Models\Penjualan;
 use App\Models\Retur;
 use App\Models\Supplier;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class LaporanPihakService
@@ -28,53 +29,47 @@ class LaporanPihakService
         $rows = collect();
 
         if (in_array($jenis, ['semua', 'pelanggan'], true)) {
-            Penjualan::with('pelanggan')
-                ->where('status', PenjualanStatus::BELUM_BAYAR->value)
-                ->when($q, function ($builder) use ($q) {
-                    $builder->where(function ($sub) use ($q) {
-                        $sub->where('kode', 'like', "%{$q}%")
-                            ->orWhereHas('pelanggan', fn ($pelanggan) => $pelanggan->where('nama', 'like', "%{$q}%"));
-                    });
-                })
-                ->orderBy('tanggal')
-                ->get()
-                ->each(function (Penjualan $penjualan) use ($rows) {
-                    $rows->push([
+            $rows = $rows->concat(
+                $this->cariNota(
+                    Penjualan::query()->with('pelanggan')->belumBayar(),
+                    $q,
+                    'pelanggan'
+                )
+                    ->orderBy('tanggal')
+                    ->get()
+                    ->map(fn (Penjualan $penjualan) => [
                         'kode' => $penjualan->kode,
                         'nama' => $penjualan->pelanggan?->nama ?? '-',
-                        'jenis' => 'Pelanggan',
+                        'jenis' => __('laporan.pihak.pelanggan'),
                         'tanggal' => $penjualan->tanggal,
                         'tagihan' => (int) $penjualan->total,
                         'pembayaran' => 0,
                         'sisa' => (int) $penjualan->total,
                         'url' => route('penjualan.show', $penjualan),
-                    ]);
-                });
+                    ])
+            );
         }
 
         if (in_array($jenis, ['semua', 'supplier'], true)) {
-            Pembelian::with('supplier')
-                ->where('status', PembelianStatus::BELUM_BAYAR->value)
-                ->when($q, function ($builder) use ($q) {
-                    $builder->where(function ($sub) use ($q) {
-                        $sub->where('kode', 'like', "%{$q}%")
-                            ->orWhereHas('supplier', fn ($supplier) => $supplier->where('nama', 'like', "%{$q}%"));
-                    });
-                })
-                ->orderBy('tanggal')
-                ->get()
-                ->each(function (Pembelian $pembelian) use ($rows) {
-                    $rows->push([
+            $rows = $rows->concat(
+                $this->cariNota(
+                    Pembelian::query()->with('supplier')->belumBayar(),
+                    $q,
+                    'supplier'
+                )
+                    ->orderBy('tanggal')
+                    ->get()
+                    ->map(fn (Pembelian $pembelian) => [
                         'kode' => $pembelian->kode,
                         'nama' => $pembelian->supplier?->nama ?? '-',
-                        'jenis' => 'Supplier',
+                        'jenis' => __('laporan.pihak.supplier'),
                         'tanggal' => $pembelian->tanggal,
                         'tagihan' => (int) $pembelian->total,
                         'pembayaran' => 0,
                         'sisa' => (int) $pembelian->total,
                         'url' => route('pembelian.show', $pembelian),
-                    ]);
-                });
+                    ])
+            );
         }
 
         $rows = $rows->sortBy('tanggal')->values();
@@ -85,9 +80,15 @@ class LaporanPihakService
             'q' => $q,
             'entries' => $this->support->paginateCollection($rows),
             'kpi' => [
-                'total' => $this->support->kpi('Total Tagihan Terbuka', $rows->sum('tagihan')),
-                'pelanggan' => $this->support->kpi('Tagihan Pelanggan', $rows->where('jenis', 'Pelanggan')->sum('tagihan')),
-                'supplier' => $this->support->kpi('Tagihan ke Supplier', $rows->where('jenis', 'Supplier')->sum('tagihan')),
+                'total' => $this->support->kpi(__('laporan.kpi.total_tagihan_terbuka'), $rows->sum('tagihan')),
+                'pelanggan' => $this->support->kpi(
+                    __('laporan.kpi.tagihan_pelanggan'),
+                    $rows->where('jenis', __('laporan.pihak.pelanggan'))->sum('tagihan')
+                ),
+                'supplier' => $this->support->kpi(
+                    __('laporan.kpi.tagihan_supplier'),
+                    $rows->where('jenis', __('laporan.pihak.supplier'))->sum('tagihan')
+                ),
             ],
         ];
     }
@@ -95,7 +96,7 @@ class LaporanPihakService
     public function supplier(array $query): array
     {
         $filter = $this->support->resolveFilter($query);
-        $supplierId = ($raw = $query['supplier_id'] ?? null) !== null && $raw !== '' && (int) $raw > 0 ? (int) $raw : null;
+        $supplierId = $this->resolvePihakId($query['supplier_id'] ?? null);
         $q = $query['q'] ?? null;
         $mulai = $filter['mulai'];
         $selesai = $filter['selesai'];
@@ -103,37 +104,41 @@ class LaporanPihakService
         $suppliers = Supplier::orderBy('nama')->get();
         $agregasiIds = $supplierId !== null ? collect([$supplierId]) : $suppliers->pluck('id');
 
-        $tagihanMap = $this->tagihanPembelianPerSupplier($agregasiIds, $mulai, $selesai);
-        $pembayaranMap = $this->pembayaranPembelianPerSupplier($agregasiIds, $mulai, $selesai);
-        $sisaMap = $this->sisaPembelianPerSupplier($agregasiIds, $mulai, $selesai);
+        $pembelianPerSupplier = $this->pembelianDalamPeriode($agregasiIds, $mulai, $selesai)
+            ->groupBy('supplier_id');
 
-        $rows = collect();
+        $tagihanMap = $pembelianPerSupplier
+            ->map(fn (Collection $items) => (int) $items->sum('total'));
 
-        foreach ($suppliers as $supplier) {
-            if ($supplierId !== null && $supplier->id !== $supplierId) {
-                continue;
-            }
+        $sisaMap = $pembelianPerSupplier
+            ->map(fn (Collection $items) => (int) $items
+                ->filter(fn (Pembelian $pembelian) => $pembelian->status === PembelianStatus::BELUM_BAYAR)
+                ->sum('total'));
 
-            $tagihan = $tagihanMap[$supplier->id] ?? 0;
-            $pembayaran = $pembayaranMap[$supplier->id] ?? 0;
-            $sisa = $sisaMap[$supplier->id] ?? 0;
+        $pembayaranMap = $this->pembayaranPembelianDalamPeriode($agregasiIds, $mulai, $selesai)
+            ->filter(fn (PembayaranPembelian $pembayaran) => $pembayaran->pembelian !== null)
+            ->groupBy(fn (PembayaranPembelian $pembayaran) => $pembayaran->pembelian->supplier_id)
+            ->map(fn (Collection $items) => (int) $items->sum('nominal'));
 
-            if ($q && ! $this->supplierCocokDenganCari($supplier, $q, $filter)) {
-                continue;
-            }
-
-            $rows->push([
+        $rows = $suppliers
+            ->when($supplierId !== null, fn (Collection $items) => $items->where('id', $supplierId))
+            ->filter(fn (Supplier $supplier) => ! $q || $this->pihakCocokDenganCari(
+                $supplier->kode,
+                $supplier->nama,
+                $pembelianPerSupplier->get($supplier->id, collect()),
+                $q
+            ))
+            ->map(fn (Supplier $supplier) => [
                 'kode' => $supplier->kode,
                 'nama' => $supplier->nama,
                 'supplier_id' => $supplier->id,
-                'tagihan' => $tagihan,
-                'pembayaran' => $pembayaran,
-                'sisa' => $sisa,
+                'tagihan' => $tagihanMap->get($supplier->id, 0),
+                'pembayaran' => $pembayaranMap->get($supplier->id, 0),
+                'sisa' => $sisaMap->get($supplier->id, 0),
                 'catatan' => null,
-            ]);
-        }
-
-        $rows = $rows->sortBy('nama')->values();
+            ])
+            ->sortBy('nama')
+            ->values();
 
         return [
             'filter' => $filter,
@@ -142,9 +147,9 @@ class LaporanPihakService
             'suppliers' => $suppliers,
             'rows' => $this->support->paginateCollection($rows),
             'kpi' => [
-                'tagihan' => $this->support->kpi('Tagihan', $rows->sum('tagihan')),
-                'pembayaran' => $this->support->kpi('Pembayaran', $rows->sum('pembayaran')),
-                'sisa' => $this->support->kpi('Sisa', $rows->sum('sisa')),
+                'tagihan' => $this->support->kpi(__('laporan.kpi.tagihan'), $rows->sum('tagihan')),
+                'pembayaran' => $this->support->kpi(__('laporan.kpi.pembayaran'), $rows->sum('pembayaran')),
+                'sisa' => $this->support->kpi(__('laporan.kpi.sisa'), $rows->sum('sisa')),
             ],
             'catatan' => $this->catatanPembayaranNotaLalu('pembelian', $filter),
             'drilldown' => $this->supplierDrilldown($query, $filter, $supplierId, $q),
@@ -154,7 +159,7 @@ class LaporanPihakService
     public function pelanggan(array $query): array
     {
         $filter = $this->support->resolveFilter($query);
-        $pelangganId = ($raw = $query['pelanggan_id'] ?? null) !== null && $raw !== '' && (int) $raw > 0 ? (int) $raw : null;
+        $pelangganId = $this->resolvePihakId($query['pelanggan_id'] ?? null);
         $q = $query['q'] ?? null;
         $mulai = $filter['mulai'];
         $selesai = $filter['selesai'];
@@ -162,39 +167,52 @@ class LaporanPihakService
         $pelangganList = Pelanggan::orderBy('nama')->get();
         $agregasiIds = $pelangganId !== null ? collect([$pelangganId]) : $pelangganList->pluck('id');
 
-        $tagihanMap = $this->tagihanPenjualanPerPelanggan($agregasiIds, $mulai, $selesai);
-        $pembayaranMap = $this->pembayaranPenjualanPerPelanggan($agregasiIds, $mulai, $selesai);
-        $sisaMap = $this->sisaPenjualanPerPelanggan($agregasiIds, $mulai, $selesai);
-        $returMap = $this->returPerPelanggan($agregasiIds, $mulai, $selesai);
+        $penjualanPerPelanggan = $this->penjualanDalamPeriode($agregasiIds, $mulai, $selesai)
+            ->groupBy('pelanggan_id');
 
-        $rows = collect();
+        $tagihanMap = $penjualanPerPelanggan
+            ->map(fn (Collection $items) => (int) $items->sum('total'));
 
-        foreach ($pelangganList as $pelanggan) {
-            if ($pelangganId !== null && $pelanggan->id !== $pelangganId) {
-                continue;
-            }
+        $sisaMap = $penjualanPerPelanggan
+            ->map(fn (Collection $items) => (int) $items
+                ->filter(fn (Penjualan $penjualan) => $penjualan->status === PenjualanStatus::BELUM_BAYAR)
+                ->sum('total'));
 
-            $tagihan = $tagihanMap[$pelanggan->id] ?? 0;
-            $pembayaran = $pembayaranMap[$pelanggan->id] ?? 0;
-            $sisa = $sisaMap[$pelanggan->id] ?? 0;
-            $retur = $returMap[$pelanggan->id] ?? 0;
+        $pembayaranMap = $this->pembayaranPenjualanDalamPeriode($agregasiIds, $mulai, $selesai)
+            ->filter(fn (PembayaranPenjualan $pembayaran) => $pembayaran->penjualan !== null)
+            ->groupBy(fn (PembayaranPenjualan $pembayaran) => $pembayaran->penjualan->pelanggan_id)
+            ->map(fn (Collection $items) => (int) $items->sum('nominal'));
 
-            if ($q && ! $this->pelangganCocokDenganCari($pelanggan, $q, $filter)) {
-                continue;
-            }
+        $returMap = $this->returDalamPeriode($agregasiIds, $mulai, $selesai)
+            ->filter(fn (Retur $retur) => $retur->penjualan !== null)
+            ->groupBy(fn (Retur $retur) => $retur->penjualan->pelanggan_id)
+            ->map(fn (Collection $items) => (int) $items->sum('total_refund'));
 
-            $rows->push([
-                'kode' => $pelanggan->kode,
-                'nama' => $pelanggan->nama,
-                'pelanggan_id' => $pelanggan->id,
-                'tagihan' => $tagihan,
-                'pembayaran' => $pembayaran,
-                'sisa' => $sisa,
-                'catatan' => $retur > 0 ? 'Termasuk retur '.format_rupiah($retur).' yang tidak mengurangi nilai Pembayaran.' : null,
-            ]);
-        }
+        $rows = $pelangganList
+            ->when($pelangganId !== null, fn (Collection $items) => $items->where('id', $pelangganId))
+            ->filter(fn (Pelanggan $pelanggan) => ! $q || $this->pihakCocokDenganCari(
+                $pelanggan->kode,
+                $pelanggan->nama,
+                $penjualanPerPelanggan->get($pelanggan->id, collect()),
+                $q
+            ))
+            ->map(function (Pelanggan $pelanggan) use ($tagihanMap, $pembayaranMap, $sisaMap, $returMap) {
+                $retur = $returMap->get($pelanggan->id, 0);
 
-        $rows = $rows->sortBy('nama')->values();
+                return [
+                    'kode' => $pelanggan->kode,
+                    'nama' => $pelanggan->nama,
+                    'pelanggan_id' => $pelanggan->id,
+                    'tagihan' => $tagihanMap->get($pelanggan->id, 0),
+                    'pembayaran' => $pembayaranMap->get($pelanggan->id, 0),
+                    'sisa' => $sisaMap->get($pelanggan->id, 0),
+                    'catatan' => $retur > 0
+                        ? __('laporan.catatan.retur_pelanggan', ['nominal' => format_rupiah($retur)])
+                        : null,
+                ];
+            })
+            ->sortBy('nama')
+            ->values();
 
         return [
             'filter' => $filter,
@@ -203,181 +221,113 @@ class LaporanPihakService
             'pelanggan' => $pelangganList,
             'rows' => $this->support->paginateCollection($rows),
             'kpi' => [
-                'tagihan' => $this->support->kpi('Tagihan', $rows->sum('tagihan')),
-                'pembayaran' => $this->support->kpi('Pembayaran', $rows->sum('pembayaran')),
-                'sisa' => $this->support->kpi('Sisa', $rows->sum('sisa')),
+                'tagihan' => $this->support->kpi(__('laporan.kpi.tagihan'), $rows->sum('tagihan')),
+                'pembayaran' => $this->support->kpi(__('laporan.kpi.pembayaran'), $rows->sum('pembayaran')),
+                'sisa' => $this->support->kpi(__('laporan.kpi.sisa'), $rows->sum('sisa')),
             ],
             'catatan' => $this->catatanPembayaranNotaLalu('penjualan', $filter),
             'drilldown' => $this->pelangganDrilldown($query, $filter, $pelangganId, $q),
         ];
     }
 
-    private function tagihanPembelianPerSupplier(Collection $supplierIds, string $mulai, string $selesai): array
+    private function resolvePihakId(mixed $raw): ?int
+    {
+        return $raw !== null && $raw !== '' && (int) $raw > 0 ? (int) $raw : null;
+    }
+
+    private function cariNota(Builder $query, ?string $q, string $relasi): Builder
+    {
+        return $query->when($q, function (Builder $builder) use ($q, $relasi) {
+            $builder->where(function (Builder $sub) use ($q, $relasi) {
+                $sub->where('kode', 'like', "%{$q}%")
+                    ->orWhereHas($relasi, fn (Builder $pihak) => $pihak->where('nama', 'like', "%{$q}%"));
+            });
+        });
+    }
+
+    private function pembelianDalamPeriode(Collection $supplierIds, string $mulai, string $selesai): Collection
     {
         if ($supplierIds->isEmpty()) {
-            return [];
+            return collect();
         }
 
         return Pembelian::query()
             ->whereIn('supplier_id', $supplierIds)
             ->whereBetween('tanggal', [$mulai, $selesai])
-            ->groupBy('supplier_id')
-            ->selectRaw('supplier_id, COALESCE(SUM(total), 0) as total')
-            ->get()
-            ->keyBy('supplier_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
+            ->get();
     }
 
-    private function pembayaranPembelianPerSupplier(Collection $supplierIds, string $mulai, string $selesai): array
+    private function pembayaranPembelianDalamPeriode(Collection $supplierIds, string $mulai, string $selesai): Collection
     {
         if ($supplierIds->isEmpty()) {
-            return [];
+            return collect();
         }
 
         return PembayaranPembelian::query()
-            ->join('pembelian', 'pembelian.id', '=', 'pembayaran_pembelian.pembelian_id')
-            ->whereIn('pembelian.supplier_id', $supplierIds)
-            ->whereBetween('pembayaran_pembelian.tanggal', [$mulai, $selesai])
-            ->groupBy('pembelian.supplier_id')
-            ->selectRaw('pembelian.supplier_id as supplier_id, COALESCE(SUM(nominal), 0) as total')
-            ->get()
-            ->keyBy('supplier_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
-    }
-
-    private function sisaPembelianPerSupplier(Collection $supplierIds, string $mulai, string $selesai): array
-    {
-        if ($supplierIds->isEmpty()) {
-            return [];
-        }
-
-        return Pembelian::query()
-            ->whereIn('supplier_id', $supplierIds)
-            ->where('status', PembelianStatus::BELUM_BAYAR->value)
             ->whereBetween('tanggal', [$mulai, $selesai])
-            ->groupBy('supplier_id')
-            ->selectRaw('supplier_id, COALESCE(SUM(total), 0) as total')
-            ->get()
-            ->keyBy('supplier_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
+            ->whereHas('pembelian', fn (Builder $pembelian) => $pembelian->whereIn('supplier_id', $supplierIds))
+            ->with('pembelian:id,supplier_id')
+            ->get();
     }
 
-    private function tagihanPenjualanPerPelanggan(Collection $pelangganIds, string $mulai, string $selesai): array
+    private function penjualanDalamPeriode(Collection $pelangganIds, string $mulai, string $selesai): Collection
     {
         if ($pelangganIds->isEmpty()) {
-            return [];
+            return collect();
         }
 
         return Penjualan::query()
             ->whereIn('pelanggan_id', $pelangganIds)
             ->whereBetween('tanggal', [$mulai, $selesai])
-            ->groupBy('pelanggan_id')
-            ->selectRaw('pelanggan_id, COALESCE(SUM(total), 0) as total')
-            ->get()
-            ->keyBy('pelanggan_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
+            ->get();
     }
 
-    private function pembayaranPenjualanPerPelanggan(Collection $pelangganIds, string $mulai, string $selesai): array
+    private function pembayaranPenjualanDalamPeriode(Collection $pelangganIds, string $mulai, string $selesai): Collection
     {
         if ($pelangganIds->isEmpty()) {
-            return [];
+            return collect();
         }
 
         return PembayaranPenjualan::query()
-            ->join('penjualan', 'penjualan.id', '=', 'pembayaran_penjualan.penjualan_id')
-            ->whereIn('penjualan.pelanggan_id', $pelangganIds)
-            ->whereBetween('pembayaran_penjualan.tanggal', [$mulai, $selesai])
-            ->groupBy('penjualan.pelanggan_id')
-            ->selectRaw('penjualan.pelanggan_id as pelanggan_id, COALESCE(SUM(nominal), 0) as total')
-            ->get()
-            ->keyBy('pelanggan_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
-    }
-
-    private function sisaPenjualanPerPelanggan(Collection $pelangganIds, string $mulai, string $selesai): array
-    {
-        if ($pelangganIds->isEmpty()) {
-            return [];
-        }
-
-        return Penjualan::query()
-            ->whereIn('pelanggan_id', $pelangganIds)
-            ->where('status', PenjualanStatus::BELUM_BAYAR->value)
             ->whereBetween('tanggal', [$mulai, $selesai])
-            ->groupBy('pelanggan_id')
-            ->selectRaw('pelanggan_id, COALESCE(SUM(total), 0) as total')
-            ->get()
-            ->keyBy('pelanggan_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
+            ->whereHas('penjualan', fn (Builder $penjualan) => $penjualan->whereIn('pelanggan_id', $pelangganIds))
+            ->with('penjualan:id,pelanggan_id')
+            ->get();
     }
 
-    private function returPerPelanggan(Collection $pelangganIds, string $mulai, string $selesai): array
+    private function returDalamPeriode(Collection $pelangganIds, string $mulai, string $selesai): Collection
     {
         if ($pelangganIds->isEmpty()) {
-            return [];
+            return collect();
         }
 
         return Retur::query()
-            ->join('penjualan', 'penjualan.id', '=', 'retur.penjualan_id')
-            ->whereIn('penjualan.pelanggan_id', $pelangganIds)
-            ->whereBetween('retur.tanggal', [$mulai, $selesai])
-            ->groupBy('penjualan.pelanggan_id')
-            ->selectRaw('penjualan.pelanggan_id as pelanggan_id, COALESCE(SUM(retur.total_refund), 0) as total')
-            ->get()
-            ->keyBy('pelanggan_id')
-            ->map(fn ($row) => (int) $row->total)
-            ->toArray();
+            ->whereBetween('tanggal', [$mulai, $selesai])
+            ->whereHas('penjualan', fn (Builder $penjualan) => $penjualan->whereIn('pelanggan_id', $pelangganIds))
+            ->with('penjualan:id,pelanggan_id')
+            ->get();
     }
 
-    private function supplierCocokDenganCari(Supplier $supplier, string $q, array $filter): bool
+    private function pihakCocokDenganCari(string $kode, string $nama, Collection $nota, string $q): bool
     {
-        if (str_contains(strtolower($supplier->kode.' '.$supplier->nama), strtolower($q))) {
+        if (str_contains(strtolower($kode.' '.$nama), strtolower($q))) {
             return true;
         }
 
-        return Pembelian::query()
-            ->where('supplier_id', $supplier->id)
-            ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
-            ->where('kode', 'like', "%{$q}%")
-            ->exists();
-    }
-
-    private function pelangganCocokDenganCari(Pelanggan $pelanggan, string $q, array $filter): bool
-    {
-        if (str_contains(strtolower($pelanggan->kode.' '.$pelanggan->nama), strtolower($q))) {
-            return true;
-        }
-
-        return Penjualan::query()
-            ->where('pelanggan_id', $pelanggan->id)
-            ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
-            ->where('kode', 'like', "%{$q}%")
-            ->exists();
+        return $nota->contains(fn ($item) => str_contains(strtolower($item->kode), strtolower($q)));
     }
 
     private function catatanPembayaranNotaLalu(string $jenis, array $filter): ?string
     {
-        $tabelNota = $jenis === 'pembelian' ? 'pembelian' : 'penjualan';
-        $model = $jenis === 'pembelian' ? PembayaranPembelian::query() : PembayaranPenjualan::query();
+        $model = $jenis === 'pembelian' ? PembayaranPembelian::class : PembayaranPenjualan::class;
+        $relasi = $jenis === 'pembelian' ? 'pembelian' : 'penjualan';
 
-        $ada = $model
-            ->join($tabelNota, "{$tabelNota}.id", '=', "pembayaran_{$jenis}.{$tabelNota}_id")
-            ->whereBetween("pembayaran_{$jenis}.tanggal", [$filter['mulai'], $filter['selesai']])
-            ->where("{$tabelNota}.tanggal", '<', $filter['mulai'])
+        $ada = $model::query()
+            ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
+            ->whereHas($relasi, fn (Builder $nota) => $nota->where('tanggal', '<', $filter['mulai']))
             ->exists();
 
-        if ($ada) {
-            return 'Periode ini juga mencatat pembayaran untuk nota dari periode sebelumnya, sehingga nilai Pembayaran dapat lebih besar dari Tagihan.';
-        }
-
-        return null;
+        return $ada ? __('laporan.catatan.pembayaran_nota_lalu') : null;
     }
 
     private function supplierDrilldown(array $query, array $filter, ?int $supplierId, ?string $q): ?array
@@ -389,26 +339,27 @@ class LaporanPihakService
 
         if ($kpi === 'pembayaran') {
             $nota = PembayaranPembelian::query()
-                ->join('pembelian', 'pembelian.id', '=', 'pembayaran_pembelian.pembelian_id')
-                ->where('pembelian.supplier_id', $supplierId)
-                ->whereBetween('pembayaran_pembelian.tanggal', [$filter['mulai'], $filter['selesai']])
-                ->when($q, fn ($builder) => $builder->where('pembelian.kode', 'like', "%{$q}%"))
-                ->select('pembayaran_pembelian.*')
+                ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
+                ->whereHas('pembelian', fn (Builder $pembelian) => $pembelian
+                    ->where('supplier_id', $supplierId)
+                    ->when($q, fn (Builder $builder) => $builder->where('kode', 'like', "%{$q}%")))
                 ->with('pembelian.supplier')
-                ->latest('pembayaran_pembelian.id');
+                ->latest('id');
 
-            $judul = 'Pembayaran Pembelian';
+            $judul = __('laporan.drilldown.pembayaran_pembelian');
             $kolom = 'nominal';
         } else {
             $nota = Pembelian::query()
                 ->with('supplier')
                 ->where('supplier_id', $supplierId)
                 ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
-                ->when($q, fn ($builder) => $builder->where('kode', 'like', "%{$q}%"))
-                ->when($kpi === 'sisa', fn ($builder) => $builder->where('status', PembelianStatus::BELUM_BAYAR->value))
+                ->when($q, fn (Builder $builder) => $builder->where('kode', 'like', "%{$q}%"))
+                ->when($kpi === 'sisa', fn (Builder $builder) => $builder->belumBayar())
                 ->latest('id');
 
-            $judul = $kpi === 'tagihan' ? 'Tagihan Pembelian' : 'Sisa Tagihan (Belum Bayar)';
+            $judul = $kpi === 'tagihan'
+                ? __('laporan.drilldown.tagihan_pembelian')
+                : __('laporan.drilldown.sisa_tagihan');
             $kolom = 'total';
         }
 
@@ -429,26 +380,27 @@ class LaporanPihakService
 
         if ($kpi === 'pembayaran') {
             $nota = PembayaranPenjualan::query()
-                ->join('penjualan', 'penjualan.id', '=', 'pembayaran_penjualan.penjualan_id')
-                ->where('penjualan.pelanggan_id', $pelangganId)
-                ->whereBetween('pembayaran_penjualan.tanggal', [$filter['mulai'], $filter['selesai']])
-                ->when($q, fn ($builder) => $builder->where('penjualan.kode', 'like', "%{$q}%"))
-                ->select('pembayaran_penjualan.*')
+                ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
+                ->whereHas('penjualan', fn (Builder $penjualan) => $penjualan
+                    ->where('pelanggan_id', $pelangganId)
+                    ->when($q, fn (Builder $builder) => $builder->where('kode', 'like', "%{$q}%")))
                 ->with('penjualan.pelanggan')
-                ->latest('pembayaran_penjualan.id');
+                ->latest('id');
 
-            $judul = 'Pembayaran Penjualan';
+            $judul = __('laporan.drilldown.pembayaran_penjualan');
             $kolom = 'nominal';
         } else {
             $nota = Penjualan::query()
                 ->with('pelanggan')
                 ->where('pelanggan_id', $pelangganId)
                 ->whereBetween('tanggal', [$filter['mulai'], $filter['selesai']])
-                ->when($q, fn ($builder) => $builder->where('kode', 'like', "%{$q}%"))
-                ->when($kpi === 'sisa', fn ($builder) => $builder->where('status', PenjualanStatus::BELUM_BAYAR->value))
+                ->when($q, fn (Builder $builder) => $builder->where('kode', 'like', "%{$q}%"))
+                ->when($kpi === 'sisa', fn (Builder $builder) => $builder->belumBayar())
                 ->latest('id');
 
-            $judul = $kpi === 'tagihan' ? 'Tagihan Penjualan' : 'Sisa Tagihan (Belum Bayar)';
+            $judul = $kpi === 'tagihan'
+                ? __('laporan.drilldown.tagihan_penjualan')
+                : __('laporan.drilldown.sisa_tagihan');
             $kolom = 'total';
         }
 
