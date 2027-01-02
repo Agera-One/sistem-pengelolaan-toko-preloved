@@ -16,7 +16,7 @@ trait HasPayload
         return Attribute::get(function () {
             $resource = $this->resourceClass();
 
-            return (new $resource($this))->resolve();
+            return $resource::make($this)->resolve();
         });
     }
 
