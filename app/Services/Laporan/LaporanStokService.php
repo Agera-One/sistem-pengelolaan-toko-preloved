@@ -2,9 +2,10 @@
 
 namespace App\Services\Laporan;
 
-use App\Enums\PakaianStatus;
+use App\Models\DetailPenjualan;
+use App\Models\DetailRetur;
 use App\Models\Pakaian;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Eloquent\Builder;
 
 class LaporanStokService
 {
@@ -17,37 +18,35 @@ class LaporanStokService
         $filter = $this->support->resolveFilter($query);
         [$mulai, $selesai] = [$filter['mulai'], $filter['selesai']];
 
-        $snapshot = [
-            'tersedia' => $this->support->kpi('Tersedia', Pakaian::where('status', PakaianStatus::TERSEDIA->value)->count()),
-            'terjual' => $this->support->kpi('Terjual', Pakaian::where('status', PakaianStatus::TERJUAL->value)->count()),
-            'modal_tersedia' => $this->support->kpi(
-                'Total Modal Tersedia',
-                (int) Pakaian::where('status', PakaianStatus::TERSEDIA->value)->sum('harga_beli')
-            ),
-        ];
-
-        $masuk = (int) DB::table('pakaian')
-            ->join('pembelian', 'pembelian.id', '=', 'pakaian.pembelian_id')
-            ->whereBetween('pembelian.tanggal', [$mulai, $selesai])
-            ->count('pakaian.id');
-
-        $terjual = (int) DB::table('detail_penjualan')
-            ->join('penjualan', 'penjualan.id', '=', 'detail_penjualan.penjualan_id')
-            ->whereBetween('penjualan.tanggal', [$mulai, $selesai])
-            ->count('detail_penjualan.id');
-
-        $diretur = (int) DB::table('detail_retur')
-            ->join('retur', 'retur.id', '=', 'detail_retur.retur_id')
-            ->whereBetween('retur.tanggal', [$mulai, $selesai])
-            ->count('detail_retur.id');
-
         return [
             'filter' => $filter,
-            'snapshot' => $snapshot,
+            'snapshot' => [
+                'tersedia' => $this->support->kpi(__('laporan.kpi.tersedia'), Pakaian::tersedia()->count()),
+                'terjual' => $this->support->kpi(__('laporan.kpi.terjual'), Pakaian::terjual()->count()),
+                'modal_tersedia' => $this->support->kpi(
+                    __('laporan.kpi.total_modal_tersedia'),
+                    (int) Pakaian::tersedia()->sum('harga_beli')
+                ),
+            ],
             'pergerakan' => [
-                'masuk' => $this->support->kpi('Masuk', $masuk),
-                'terjual' => $this->support->kpi('Terjual', $terjual),
-                'diretur' => $this->support->kpi('Diretur', $diretur),
+                'masuk' => $this->support->kpi(
+                    __('laporan.kpi.masuk'),
+                    Pakaian::query()
+                        ->whereHas('pembelian', fn (Builder $pembelian) => $pembelian->whereBetween('tanggal', [$mulai, $selesai]))
+                        ->count()
+                ),
+                'terjual' => $this->support->kpi(
+                    __('laporan.kpi.terjual'),
+                    DetailPenjualan::query()
+                        ->whereHas('penjualan', fn (Builder $penjualan) => $penjualan->whereBetween('tanggal', [$mulai, $selesai]))
+                        ->count()
+                ),
+                'diretur' => $this->support->kpi(
+                    __('laporan.kpi.diretur'),
+                    DetailRetur::query()
+                        ->whereHas('retur', fn (Builder $retur) => $retur->whereBetween('tanggal', [$mulai, $selesai]))
+                        ->count()
+                ),
             ],
         ];
     }
