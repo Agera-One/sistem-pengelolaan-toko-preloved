@@ -9,15 +9,12 @@ use Illuminate\Validation\ValidationException;
 
 class PakaianService
 {
-    public function __construct(
-        protected CodeGeneratorService $codeGenerator,
-    ) {}
-
     public function index(array $query): array
     {
         return [
             'pakaian' => Pakaian::search($query['q'] ?? null)
                 ->filter($query)
+                ->with('pembelian')
                 ->latest('id')
                 ->paginate(10)
                 ->withQueryString(),
@@ -26,11 +23,16 @@ class PakaianService
         ];
     }
 
+    public function update(Pakaian $pakaian, array $validated): void
+    {
+        $pakaian->update($validated);
+    }
+
     public function destroy(Pakaian $pakaian): void
     {
         if ($pakaian->detailPenjualan()->exists()) {
             throw ValidationException::withMessages([
-                'pakaian' => 'Pakaian tidak dapat dihapus karena sudah memiliki riwayat penjualan.',
+                'pakaian' => __('messages.layanan.pakaian.tidak_bisa_dihapus'),
             ]);
         }
 
